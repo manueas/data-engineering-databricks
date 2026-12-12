@@ -62,12 +62,12 @@ flowchart LR
 - **Dependência:** `E02`
 - **Objetivo:** Implementar os extratores dos 3 domínios (CGU, IBGE, BCB) com proteção anti-loop, escrita atômica na Landing e *stale fallback*.
 - **Tasks:**
-  - [ ] **T3.1** `[EVOLUIR]` Evoluir `src/extractors/base.py` (`BaseExtractor(ABC)` Template Method: `preflight_check()`, paginação com hash SHA-256 anti-loop, `validate_payload()`, gravação particionada `entidade/ano=YYYY/mes=MM/dia=DD/` + `_manifest.json` atômico + *stale fallback*).
-  - [ ] **T3.2** `[REAPROVEITAR + NOVO]` Reaproveitar `build_monthly_windows` e lógica base de `TransparenciaConveniosExtractor` em `src/extractors/transparencia_extractor.py`, adicionando `EmendasExtractor` (paginação por ano).
-  - [ ] **T3.3** `[REAPROVEITAR + EVOLUIR]` Reaproveitar `build_year_month_periods` e chunking de 12 períodos de `IBGEExtractor` em `src/extractors/ibge_extractor.py`, separando `IBGEMunicipiosExtractor`, `IBGEPopulacaoExtractor` (`allow_stale_fallback=True`) e `IBGEIpcaExtractor`.
-  - [ ] **T3.4** `[REAPROVEITAR + NOVO]` Reaproveitar `BCBDolarExtractor` em `src/extractors/bcb_extractor.py` (`BCBPTAXExtractor`) e adicionar `BCBFocusExtractor` (paginação OData `$top`/`$skip`/`$filter`).
-  - [ ] **T3.5** Validar amostras reais dos payloads de `/api-de-dados/emendas` e `/olinda/.../ExpectativaMercadoMensais` para confirmar nomes exatos de campos antes de fechar a Silver.
-  - [ ] **T3.6** Escrever `tests/test_extractors.py` (janelas mensais, chunking, OData, hash anti-loop, truncamento `max_pages`, manifest atômico e *stale fallback*).
+  - [x] **T3.1** `[EVOLUIR]` Evoluir `src/extractors/base.py` (`BaseExtractor(ABC)` Template Method: `preflight_check()`, paginação com hash SHA-256 anti-loop, `validate_payload()`, gravação particionada `entidade/ano=YYYY/mes=MM/dia=DD/` + `_manifest.json` atômico + *stale fallback*).
+  - [x] **T3.2** `[REAPROVEITAR + NOVO]` Reaproveitar `build_monthly_windows` e lógica base de `TransparenciaConveniosExtractor` em `src/extractors/transparencia_extractor.py`, adicionando `EmendasExtractor` (paginação por ano).
+  - [x] **T3.3** `[REAPROVEITAR + EVOLUIR]` Reaproveitar `build_year_month_periods` e chunking de 12 períodos de `IBGEExtractor` em `src/extractors/ibge_extractor.py`, separando `IBGEMunicipiosExtractor`, `IBGEPopulacaoExtractor` (`allow_stale_fallback=True`) e `IBGEIpcaExtractor`.
+  - [x] **T3.4** `[REAPROVEITAR + NOVO]` Reaproveitar `BCBDolarExtractor` em `src/extractors/bcb_extractor.py` (`BCBPTAXExtractor`) e adicionar `BCBFocusExtractor` (paginação OData `$top`/`$skip`/`$filter`).
+  - [x] **T3.5** Validar amostras reais dos payloads de `/api-de-dados/emendas` e `/olinda/.../ExpectativaMercadoMensais` para confirmar nomes exatos de campos antes de fechar a Silver.
+  - [x] **T3.6** Escrever `tests/test_extractors.py` (janelas mensais, chunking, OData, hash anti-loop, truncamento `max_pages`, manifest atômico e *stale fallback*).
 - **Critério de Aceite (DoD):** Todos os 6 extratores cobertos por testes unitários no CI e validados contra contratos reais HTTPS 443.
 
 ---

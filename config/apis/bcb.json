@@ -26,9 +26,7 @@
       "page_param": "$skip",
       "default_query_params": {
         "$top": 1000,
-        "$format": "json",
-        "$orderby": "Data desc",
-        "$filter": "Indicador eq 'IPCA'"
+        "$format": "json"
       },
       "chunk_strategy": "none",
       "rate_limit_per_min": 60,
