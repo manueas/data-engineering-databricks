@@ -138,3 +138,7 @@ class DataQualityError(PipelineError):
 
 class ObservabilityError(PipelineError):
     """Raised on unrecoverable telemetry serialization errors."""
+
+
+class StorageError(PipelineError):
+    """Raised when Delta/Landing/SQL storage operations fail."""

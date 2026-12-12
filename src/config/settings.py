@@ -93,6 +93,18 @@ class PipelineSettings:
     schema_gold: str = "gold"
     schema_ops: str = "ops"
     landing_volume: str = "raw_apis"
+    time_travel_retention_days: int = 30
+
+    def __post_init__(self) -> None:
+        if self.time_travel_retention_days < 7:
+            raise ConfigValidationError(
+                "time_travel_retention_days must be >= 7 (Delta Lake minimum safe retention)"
+            )
+
+    @property
+    def retention_hours(self) -> int:
+        """Return Delta VACUUM retention threshold in hours."""
+        return self.time_travel_retention_days * 24
 
     @property
     def start_date_br(self) -> str:
@@ -183,6 +195,16 @@ class PipelineSettings:
                 raise ConfigValidationError(f"Unknown entities requested: {bad}")
             selected = requested
 
+        raw_retention = ovr.get("time_travel_retention_days") or _read_widget(
+            dbutils, "time_travel_retention_days", "30"
+        )
+        try:
+            retention_days = int(raw_retention)
+        except ValueError as exc:
+            raise ConfigValidationError(
+                f"Invalid time_travel_retention_days: {raw_retention!r}"
+            ) from exc
+
         return cls(
             catalog=catalog,
             start_date=start_dt,
@@ -192,4 +214,5 @@ class PipelineSettings:
             run_id=run_id,
             api_configs=api_configs,
             max_pages_override=max_pages_override,
+            time_travel_retention_days=retention_days,
         )
