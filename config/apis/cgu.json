@@ -1,0 +1,43 @@
+{
+  "domain": "cgu",
+  "auth_type": "header_secret",
+  "auth_header": "chave-api-dados",
+  "secret_scope": "gov-br-lakehouse",
+  "secret_key": "TRANSPARENCIA_API_KEY",
+  "entities": {
+    "convenios": {
+      "base_url": "https://api.portaldatransparencia.gov.br",
+      "endpoint": "/api-de-dados/convenios",
+      "pagination_type": "page_number",
+      "page_param": "pagina",
+      "default_query_params": {
+        "quantidadePorPagina": 100
+      },
+      "chunk_strategy": "monthly",
+      "rate_limit_per_min": 90,
+      "timeout_seconds": [10, 30],
+      "max_retries": 4,
+      "max_pages": 500,
+      "allow_stale_fallback": false,
+      "allow_404_empty": true,
+      "expected_root_type": "list"
+    },
+    "emendas": {
+      "base_url": "https://api.portaldatransparencia.gov.br",
+      "endpoint": "/api-de-dados/emendas",
+      "pagination_type": "page_number",
+      "page_param": "pagina",
+      "default_query_params": {
+        "quantidadePorPagina": 100
+      },
+      "chunk_strategy": "yearly",
+      "rate_limit_per_min": 90,
+      "timeout_seconds": [10, 30],
+      "max_retries": 4,
+      "max_pages": 500,
+      "allow_stale_fallback": false,
+      "allow_404_empty": true,
+      "expected_root_type": "list"
+    }
+  }
+}
