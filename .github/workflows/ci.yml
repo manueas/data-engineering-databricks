@@ -59,6 +59,7 @@ jobs:
               "schema_bronze",
               "schema_silver",
               "schema_gold",
+              "schema_gold_staging",
               "schema_ops",
               "run_date",
               "run_id",
