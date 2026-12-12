@@ -28,3 +28,8 @@ Registro contínuo de descobertas técnicas, particularidades de APIs reais, com
 - **Contexto / O que aconteceu:** Em Serverless/Unity Catalog, `input_file_name()` é depreciado, `CLUSTER BY` (Liquid Clustering) é mutuamente exclusivo com `PARTITION BY` e `ZORDER BY`, e a criação de novos catálogos sem External Location é restrita no Free Edition.
 - **Causa raiz:** Restrições e evoluções nativas da arquitetura Serverless + Unity Catalog.
 - **Solução aplicada & Impacto nos docs:** Padronizado uso de `_metadata.file_path`, Liquid Clustering (`CLUSTER BY`), catálogo padrão `workspace` com 5 schemas dedicados e `dbutils.secrets.get` exclusivo para credenciais em `docs/PLANO_IMPLEMENTACAO.md`, `docs/DATA_SYSTEM_DESIGN.md` e `docs/DECISIONS.md`.
+
+### [2026-12-12] — Épico E01: Databricks CLI (Homebrew trust), Gestão Segura de Secrets e SCA (`pip-audit`)
+- **Contexto / O que aconteceu:** (1) Ao instalar o Databricks CLI no macOS via `brew tap databricks/tap`, o Homebrew recusou carregar a fórmula de tap de terceiros não confiável; (2) No primeiro push, o job `Security Scan (Shift-Left)` falhou no `pip-audit` apontando 2 CVEs conhecidas em `requests==2.32.3` (`PYSEC-2026-1872` e `PYSEC-2026-2275`).
+- **Causa raiz:** Proteção recente do Homebrew para taps externos e versão desatualizada de `requests` pinada no `requirements.txt`.
+- **Solução aplicada & Impacto nos docs:** Confiada apenas a fórmula oficial (`brew trust --formula databricks/tap/databricks`) antes do `brew install databricks`, padronizada a gravação interativa de chaves via `databricks secrets put-secret` (sem expor valores no histórico do shell) e atualizado `requirements.txt` para `requests==2.34.2` (CI 100% verde).

@@ -37,7 +37,7 @@ flowchart LR
   - [x] **T1.3** Configurar `.pre-commit-config.yaml` (`ruff`, `gitleaks`, `check-json`, `check-added-large-files`) e `.github/pull_request_template.md`.
   - [x] **T1.4** Implementar `.github/workflows/ci.yml` (`lint-and-contracts`, `security-scan` com `gitleaks`/`bandit`/`pip-audit`, `unit-tests`) com `permissions: contents: read`.
   - [x] **T1.5** Implementar `.github/workflows/cd-databricks.yml` (sync automático do Databricks Git Folder na `main` via GitHub Secrets).
-  - [ ] **T1.6** Configurar repositório remoto no GitHub (branch `main` protegida), conectar Databricks Git Folder e criar Secret Scope no Databricks Free Edition com `TRANSPARENCIA_API_KEY`.
+  - [x] **T1.6** Configurar repositório remoto no GitHub (branch `main` protegida), conectar Databricks Git Folder e criar Secret Scope no Databricks Free Edition com `TRANSPARENCIA_API_KEY`.
 - **Critério de Aceite (DoD):** Primeiro PR aberto e mergeado na `main` com todos os jobs do `ci.yml` verdes e `input/` fora do rastreamento Git.
 
 ---
