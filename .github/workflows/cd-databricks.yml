@@ -1,0 +1,41 @@
+name: CD — Sync Databricks Git Folder
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-databricks-git-folder:
+    name: Sync Databricks Git Folder (main)
+    if: ${{ vars.ENABLE_DATABRICKS_CD == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Validate required Databricks configuration
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_REPO_PATH: ${{ vars.DATABRICKS_REPO_PATH }}
+        run: |
+          if [ -z "$DATABRICKS_HOST" ] || [ -z "$DATABRICKS_TOKEN" ]; then
+            echo "ERROR: DATABRICKS_HOST and DATABRICKS_TOKEN secrets are required." >&2
+            exit 1
+          fi
+          if [ -z "$DATABRICKS_REPO_PATH" ]; then
+            echo "ERROR: DATABRICKS_REPO_PATH repository variable is required (e.g. /Workspace/Users/<email>/data-engineering-databricks)." >&2
+            exit 1
+          fi
+
+      - name: Update Databricks Git Folder to main
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_REPO_PATH: ${{ vars.DATABRICKS_REPO_PATH }}
+        run: |
+          databricks repos update "$DATABRICKS_REPO_PATH" --branch main
