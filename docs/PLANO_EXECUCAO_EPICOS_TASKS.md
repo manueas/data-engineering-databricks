@@ -47,12 +47,12 @@ flowchart LR
 - **Dependência:** `E01`
 - **Objetivo:** Construir a espinha dorsal em POO desacoplada, resiliente a qualquer retorno numérico de API e instrumentada para os 5 pilares conceituais de observabilidade.
 - **Tasks:**
-  - [ ] **T2.1** Criar arquivos JSON declarativos `config/apis/cgu.json`, `config/apis/ibge.json` e `config/apis/bcb.json`.
-  - [ ] **T2.2** Implementar `src/config/settings.py` e `src/config/api_config_loader.py` (merge `JSON + dbutils.widgets + dbutils.secrets.get`, janela dinâmica `AUTO` = `D-30..D-1` e guard regex anti-SQL Injection).
-  - [ ] **T2.3** `[EVOLUIR]` Evoluir `src/core/exceptions.py` (hierarquia tipada herdada + `APIUnexpectedStatusError`, `APICircuitOpenError`, `APIPaginationLoopError`) e `src/core/logger.py` (JSON estruturado com `run_id` e redação de segredos).
-  - [ ] **T2.4** `[REAPROVEITAR + EVOLUIR]` Trazer o `RateLimiter` thread-safe de `gov-br-convenios-pipeline`, criar `src/core/http_policy.py` (catch-all `2xx`/`3xx`/`4xx`/`5xx`/CDN/exóticos) e evoluir `src/core/http_client.py` (`CircuitBreaker`, `PayloadGuard` para 200-HTML/BOM/encoding e telemetria).
-  - [ ] **T2.5** `[NOVO]` Implementar `src/observability/telemetry.py` (`ObservabilityContext.track_step()`), `src/observability/anomaly.py` (`VolumeAnomalyDetector` vs. média móvel 7 runs) e `src/observability/ops_writer.py` (escrita *fail-safe* nas 4 tabelas `ops.*`).
-  - [ ] **T2.6** Escrever testes unitários: `tests/test_http_client.py`, `tests/test_settings_and_sql_runner.py` e `tests/test_observability.py`.
+  - [x] **T2.1** Criar arquivos JSON declarativos `config/apis/cgu.json`, `config/apis/ibge.json` e `config/apis/bcb.json`.
+  - [x] **T2.2** Implementar `src/config/settings.py` e `src/config/api_config_loader.py` (merge `JSON + dbutils.widgets + dbutils.secrets.get`, janela dinâmica `AUTO` = `D-30..D-1` e guard regex anti-SQL Injection).
+  - [x] **T2.3** `[EVOLUIR]` Evoluir `src/core/exceptions.py` (hierarquia tipada herdada + `APIUnexpectedStatusError`, `APICircuitOpenError`, `APIPaginationLoopError`) e `src/core/logger.py` (JSON estruturado com `run_id` e redação de segredos).
+  - [x] **T2.4** `[REAPROVEITAR + EVOLUIR]` Trazer o `RateLimiter` thread-safe de `gov-br-convenios-pipeline`, criar `src/core/http_policy.py` (catch-all `2xx`/`3xx`/`4xx`/`5xx`/CDN/exóticos) e evoluir `src/core/http_client.py` (`CircuitBreaker`, `PayloadGuard` para 200-HTML/BOM/encoding e telemetria).
+  - [x] **T2.5** `[NOVO]` Implementar `src/observability/telemetry.py` (`ObservabilityContext.track_step()`), `src/observability/anomaly.py` (`VolumeAnomalyDetector` vs. média móvel 7 runs) e `src/observability/ops_writer.py` (escrita *fail-safe* nas 4 tabelas `ops.*`).
+  - [x] **T2.6** Escrever testes unitários: `tests/test_http_client.py`, `tests/test_settings_and_sql_runner.py` e `tests/test_observability.py`.
 - **Critério de Aceite (DoD):** `pytest` verde com cobertura >= 80% no `core/`, `config/` e `observability/`, incluindo todos os códigos HTTP mapeados e não mapeados.
 
 ---

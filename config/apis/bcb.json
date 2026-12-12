@@ -1,0 +1,43 @@
+{
+  "domain": "bcb",
+  "auth_type": "none",
+  "entities": {
+    "bcb_ptax": {
+      "base_url": "https://api.bcb.gov.br",
+      "endpoint": "/dados/serie/bcdata.sgs.1/dados",
+      "pagination_type": "none",
+      "page_param": null,
+      "default_query_params": {
+        "formato": "json"
+      },
+      "chunk_strategy": "yearly",
+      "rate_limit_per_min": 60,
+      "timeout_seconds": [10, 30],
+      "max_retries": 3,
+      "max_pages": 1,
+      "allow_stale_fallback": false,
+      "allow_404_empty": true,
+      "expected_root_type": "list"
+    },
+    "bcb_focus": {
+      "base_url": "https://olinda.bcb.gov.br",
+      "endpoint": "/olinda/servico/Expectativas/versao/v1/odata/ExpectativaMercadoMensais",
+      "pagination_type": "odata_skip",
+      "page_param": "$skip",
+      "default_query_params": {
+        "$top": 1000,
+        "$format": "json",
+        "$orderby": "Data desc",
+        "$filter": "Indicador eq 'IPCA'"
+      },
+      "chunk_strategy": "none",
+      "rate_limit_per_min": 60,
+      "timeout_seconds": [10, 30],
+      "max_retries": 3,
+      "max_pages": 50,
+      "allow_stale_fallback": true,
+      "allow_404_empty": false,
+      "expected_root_type": "dict"
+    }
+  }
+}

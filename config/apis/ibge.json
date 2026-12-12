@@ -1,0 +1,56 @@
+{
+  "domain": "ibge",
+  "auth_type": "none",
+  "entities": {
+    "ibge_municipios": {
+      "base_url": "https://servicodados.ibge.gov.br",
+      "endpoint": "/api/v1/localidades/municipios",
+      "pagination_type": "none",
+      "page_param": null,
+      "default_query_params": {},
+      "chunk_strategy": "none",
+      "rate_limit_per_min": 60,
+      "timeout_seconds": [10, 30],
+      "max_retries": 3,
+      "max_pages": 1,
+      "allow_stale_fallback": true,
+      "allow_404_empty": false,
+      "expected_root_type": "list"
+    },
+    "ibge_populacao": {
+      "base_url": "https://servicodados.ibge.gov.br",
+      "endpoint": "/api/v3/agregados/4714/periodos/2022/variaveis/93",
+      "pagination_type": "none",
+      "page_param": null,
+      "default_query_params": {
+        "localidades": "N3[all]"
+      },
+      "chunk_strategy": "none",
+      "rate_limit_per_min": 60,
+      "timeout_seconds": [10, 30],
+      "max_retries": 3,
+      "max_pages": 1,
+      "allow_stale_fallback": true,
+      "allow_404_empty": false,
+      "expected_root_type": "list"
+    },
+    "ibge_ipca": {
+      "base_url": "https://servicodados.ibge.gov.br",
+      "endpoint": "/api/v3/agregados/7060/periodos/{periods}/variaveis/63",
+      "pagination_type": "none",
+      "page_param": null,
+      "default_query_params": {
+        "localidades": "N1[all]|N6[all]",
+        "classificacao": "315[7169]"
+      },
+      "chunk_strategy": "periods_12",
+      "rate_limit_per_min": 60,
+      "timeout_seconds": [10, 30],
+      "max_retries": 3,
+      "max_pages": 1,
+      "allow_stale_fallback": true,
+      "allow_404_empty": true,
+      "expected_root_type": "list"
+    }
+  }
+}
