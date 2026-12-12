@@ -23,6 +23,7 @@ class StepTracker:
     merge_updated: int = 0
     volume_delta_pct: float | None = None
     data_freshness_hours: float | None = None
+    delta_version: int | None = None
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,7 @@ class StepMetric:
     duration_ms: float
     status: str
     recorded_at_utc: str
+    delta_version: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize metric to a dictionary ready for Spark DataFrame ingestion."""
@@ -90,6 +92,7 @@ class ObservabilityContext:
                 duration_ms=duration_ms,
                 status=status,
                 recorded_at_utc=datetime.now(UTC).isoformat(),
+                delta_version=tracker.delta_version,
             )
             self.steps.append(metric)
             log_fn = self._logger.info if status == "SUCCESS" else self._logger.error

@@ -77,9 +77,9 @@ flowchart LR
 - **Dependência:** `E03`
 - **Objetivo:** Garantir ingestão fiel e idempotente na Bronze e transformação relacional incremental com `MERGE INTO` + `_record_hash` na Silver.
 - **Tasks:**
-  - [ ] **T4.1** Implementar `src/bronze/ingestor.py` (`_metadata.file_path`, isolamento de `_corrupt_record` em `bronze._quarantine_corrupt_records`, gravação idempotente com `replaceWhere("_extraction_date = ...")` + `mergeSchema=true`).
-  - [ ] **T4.2** `[REAPROVEITAR + NOVO]` Reaproveitar `SQLTransformer` em `src/transformers/sql_runner.py` (evoluindo para templates parametrizados `${catalog}`, `${schema_*}`) e criar `src/transformers/silver_upserter.py` (`MERGE INTO` por PK + `_record_hash`, Liquid Clustering `CLUSTER BY`, coleta de `operationMetrics`).
-  - [ ] **T4.3** `[REAPROVEITAR + EXPANDIR]` Portar e expandir scripts `sql/silver/`:
+  - [x] **T4.1** Implementar `src/bronze/ingestor.py` (`_metadata.file_path`, isolamento de `_corrupt_record` em `bronze._quarantine_corrupt_records`, gravação idempotente com `replaceWhere("_extraction_date = ...")` + `mergeSchema=true`).
+  - [x] **T4.2** `[REAPROVEITAR + NOVO]` Reaproveitar `SQLTransformer` em `src/transformers/sql_runner.py` (evoluindo para templates parametrizados `${catalog}`, `${schema_*}`) e criar `src/transformers/silver_upserter.py` (`MERGE INTO` por PK + `_record_hash`, Liquid Clustering `CLUSTER BY`, coleta de `operationMetrics`).
+  - [x] **T4.3** `[REAPROVEITAR + EXPANDIR]` Portar e expandir scripts `sql/silver/`:
     - `01_convenios.sql` *(reaproveita inversão `uf.sigla ↔ uf.nome` e datas mistas ISO/BR + adiciona mascaramento CPF LGPD e `_record_hash`)*
     - `02_emendas.sql` *(novo: normalização monetária BR + mapeamento de `localidadeDoGasto` para UFs e membros Kimball `BR`/`EX`/`RG`/`NI`)*
     - `03_ibge_localidades_pop.sql` & `04_ibge_ipca_regional.sql` *(reaproveita triplo `LATERAL VIEW EXPLODE` + `MAP` e tratamento `'...'`/`'-'`)*
