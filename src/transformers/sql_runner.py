@@ -87,6 +87,9 @@ class SQLRunner:
                 self._settings.schema_silver, label="schema_silver"
             ),
             "schema_gold": validate_sql_identifier(self._settings.schema_gold, label="schema_gold"),
+            "schema_gold_staging": validate_sql_identifier(
+                self._settings.schema_gold_staging, label="schema_gold_staging"
+            ),
             "schema_ops": validate_sql_identifier(self._settings.schema_ops, label="schema_ops"),
             "run_date": self._settings.end_date.isoformat(),
         }
