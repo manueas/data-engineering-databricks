@@ -91,6 +91,7 @@ class PipelineSettings:
     schema_bronze: str = "bronze"
     schema_silver: str = "silver"
     schema_gold: str = "gold"
+    schema_gold_staging: str = "gold_staging"
     schema_ops: str = "ops"
     landing_volume: str = "raw_apis"
     time_travel_retention_days: int = 30
