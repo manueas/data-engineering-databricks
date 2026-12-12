@@ -1,2 +1,2 @@
 # Runtime dependencies for Databricks Serverless Environment Spec
-requests==2.32.3
+requests==2.34.2
