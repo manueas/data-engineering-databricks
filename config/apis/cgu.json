@@ -10,9 +10,7 @@
       "endpoint": "/api-de-dados/convenios",
       "pagination_type": "page_number",
       "page_param": "pagina",
-      "default_query_params": {
-        "quantidadePorPagina": 100
-      },
+      "default_query_params": {},
       "chunk_strategy": "monthly",
       "rate_limit_per_min": 90,
       "timeout_seconds": [10, 30],
@@ -27,9 +25,7 @@
       "endpoint": "/api-de-dados/emendas",
       "pagination_type": "page_number",
       "page_param": "pagina",
-      "default_query_params": {
-        "quantidadePorPagina": 100
-      },
+      "default_query_params": {},
       "chunk_strategy": "yearly",
       "rate_limit_per_min": 90,
       "timeout_seconds": [10, 30],
