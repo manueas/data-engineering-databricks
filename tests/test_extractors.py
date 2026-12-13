@@ -57,6 +57,8 @@ def test_build_monthly_and_yearly_windows_and_ibge_chunks() -> None:
         (date(2025, 1, 1), date(2025, 1, 31)),
         (date(2025, 2, 1), date(2025, 2, 15)),
     ]
+    windows_30 = build_monthly_windows(date(2025, 1, 1), date(2025, 2, 15), max_days=30)
+    assert windows_30[0] == (date(2025, 1, 1), date(2025, 1, 30))
     assert build_yearly_windows(date(2024, 11, 1), date(2025, 2, 10)) == [
         (date(2024, 11, 1), date(2024, 12, 31)),
         (date(2025, 1, 1), date(2025, 2, 10)),
