@@ -45,8 +45,7 @@ smoke_specs = {
     ),
     "q4_convenios_vs_emendas_funcao": (
         "mart_convenios_vs_emendas_funcao",
-        "ano, sigla_uf, tema_funcao, total_empenhado_emendas_brl, "
-        "total_liberado_convenios_uf_ano_brl",
+        "ano, sigla_uf, tema_funcao, total_empenhado_emendas_brl, total_liberado_convenios_brl",
         "LIMIT 10",
     ),
     "q5_execucao_parada_convenios": (
