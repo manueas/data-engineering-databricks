@@ -47,7 +47,6 @@ class GateRunner:
                 table_fqn,
                 rules,
                 gate_name=gate_name,
-                export_reports=True,
                 fail_fast=fail_fast,
             )
             reports.append(report)

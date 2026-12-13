@@ -1,9 +1,7 @@
-"""Unit tests for Data Quality rules, WAP engine, report export, and GateRunner."""
+"""Unit tests for Data Quality rules, WAP engine, ops history persistence, and GateRunner."""
 
 from __future__ import annotations
 
-import csv
-import json
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -110,11 +108,11 @@ def test_rules_pass_and_fail_cases() -> None:
     assert fk_fail.failed_records == 4
 
 
-def test_quality_engine_exports_reports_before_fail_fast(tmp_path: Path) -> None:
+def test_quality_engine_persists_ops_history_before_fail_fast() -> None:
     settings = _make_settings()
     spark = _spark_returning({"cnt": 0})
     ops_writer = MagicMock()
-    engine = DataQualityEngine(spark, settings, ops_writer=ops_writer, report_dir=tmp_path)
+    engine = DataQualityEngine(spark, settings, ops_writer=ops_writer)
 
     with pytest.raises(DataQualityError, match="gold_wap"):
         engine.validate_table(
@@ -123,26 +121,18 @@ def test_quality_engine_exports_reports_before_fail_fast(tmp_path: Path) -> None
             gate_name="gold_wap",
         )
 
-    json_files = list(tmp_path.glob("*.json"))
-    csv_files = list(tmp_path.glob("*.csv"))
-    assert len(json_files) == 1
-    assert len(csv_files) == 1
-
-    payload = json.loads(json_files[0].read_text(encoding="utf-8"))
-    assert payload["run_id"] == "run-dq-01"
-    assert payload["results"][0]["passed"] is False
-
-    with csv_files[0].open("r", encoding="utf-8") as handle:
-        rows = list(csv.DictReader(handle))
-    assert len(rows) == 1
-    assert rows[0]["passed"] == "False"
     ops_writer.write_data_quality_history.assert_called_once()
+    records = ops_writer.write_data_quality_history.call_args.args[0]
+    assert len(records) == 1
+    assert records[0]["gate_name"] == "gold_wap"
+    assert records[0]["table_fqn"] == "workspace.gold_staging.fct_convenios"
+    assert records[0]["passed"] is False
 
 
-def test_quality_engine_allows_warnings_without_raising(tmp_path: Path) -> None:
+def test_quality_engine_allows_warnings_without_raising() -> None:
     settings = _make_settings()
     spark = _spark_returning({"total_cnt": 10, "null_cnt": 5})
-    engine = DataQualityEngine(spark, settings, report_dir=tmp_path)
+    engine = DataQualityEngine(spark, settings)
 
     report = engine.validate_table(
         "workspace.gold_staging.dim_orgao",
@@ -181,7 +171,7 @@ def test_gate_runner_landing_and_table_gates(tmp_path: Path) -> None:
             }
         )
     )
-    engine = DataQualityEngine(spark, settings, report_dir=tmp_path / "reports")
+    engine = DataQualityEngine(spark, settings)
     runner = GateRunner(spark, settings, quality_engine=engine, landing_root=landing_dir)
 
     landing_reports = runner.run_gate("post_landing", entities=["bcb_ptax"])

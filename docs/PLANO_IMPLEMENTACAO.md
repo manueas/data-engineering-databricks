@@ -395,7 +395,7 @@ A arquitetura mantém separação estrita: **lógica POO testável em `src/`**, 
 - `DataQualityEngine` (padrão **Write-Audit-Publish / WAP**):
   - Regras desacopladas em POO (`SchemaRule`, `NullRatioRule`, `UniquenessRule`, `RangeRule`, `DomainRule`, `ReferentialIntegrityRule`, `RowCountRule`).
   - `GateRunner`: executa os **Inter-Task Gates** (`post_landing`, `post_bronze`, `post_silver`, `post_gold_smoke`) consumindo e publicando métricas via `dbutils.jobs.taskValues`.
-  - Na Gold, exporta relatórios de auditoria (**JSON + CSV**) no Volume UC (`/Volumes/<catalog>/gold/reports/`) **antes** do Fail-Fast, e só promove para a Gold oficial se 100% das regras `CRITICAL` passarem.
+  - Na Gold, persiste 100% dos resultados de auditoria na tabela Delta **`ops.data_quality_history`** **antes** do Fail-Fast, e só promove para a Gold oficial se 100% das regras `ERROR` passarem.
 
 #### [NEW] `src/governance/delta_manager.py` & `src/governance/catalog_comments.py`
 - **Governança de Metadados:** aplica `COMMENT ON TABLE` e **`ALTER TABLE ... ALTER COLUMN ... COMMENT`** em todas as tabelas e colunas principais da Gold no Unity Catalog.
@@ -418,7 +418,7 @@ A arquitetura mantém separação estrita: **lógica POO testável em `src/`**, 
 4. `02_camada_bronze.py`: ingestão fiel JSON → Delta Managed Tables com `replaceWhere(_extraction_date)` + quarentena `_corrupt_record` + `_metadata.file_path`.
 5. `03_camada_silver_upsert.py`: Spark SQL modular + `MERGE INTO` idempotente + `_record_hash` + Liquid Clustering + proteção PII/LGPD.
 6. `04_camada_gold_staging.py`: construção do Star Schema (`dim_*`, `fct_*`) e 3 Data Marts em staging.
-7. `05_quality_wap_publish_governanca.py`: Gate 4 (`DataQualityEngine` WAP + FK Integrity + relatórios JSON/CSV), promoção Gold, `COMMENT ON TABLE/COLUMN`, `OPTIMIZE`/`VACUUM`, `DESCRIBE HISTORY` e **Time Travel (`VERSION AS OF`)**.
+7. `05_quality_wap_publish_governanca.py`: Gate 4 (`DataQualityEngine` WAP + FK Integrity + `ops.data_quality_history`), promoção Gold, `COMMENT ON TABLE/COLUMN`, `OPTIMIZE`/`VACUUM`, `DESCRIBE HISTORY` e **Time Travel (`VERSION AS OF`)**.
 8. `06_smoke_test_bi_e_exploracao.py`: Gate 5 (Smoke Test automatizado das 5 consultas executivas do **AI/BI Dashboard** sobre a Gold publicada).
 9. `07_ops_audit_summary.py`: executado com **`run_if: "ALL_DONE"`** no Workflow, consolida `taskValues` de todas as etapas e grava o registro de auditoria (`SUCCESS`/`FAILED`, contagens, duração) em **`ops.pipeline_run_audit`**.
 
