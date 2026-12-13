@@ -5,7 +5,7 @@ WITH geo_ufs AS (
         sigla_regiao,
         nome_regiao,
         populacao_uf_censo_2022
-    FROM ${catalog}.${schema_gold_staging}.dim_geografia
+    FROM IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.dim_geografia')
     WHERE tipo_entidade_geografica IN ('UF_AGREGADA', 'ESPECIAL')
 ),
 conv_uf AS (
@@ -15,7 +15,7 @@ conv_uf AS (
         CAST(SUM(valor_global_brl) AS DECIMAL(18, 2)) AS total_convenios_brl,
         CAST(SUM(valor_liberado_brl) AS DECIMAL(18, 2)) AS total_liberado_convenios_brl,
         CAST(AVG(pct_execucao_financeira) AS DECIMAL(10, 2)) AS pct_execucao_media_convenios
-    FROM ${catalog}.${schema_gold_staging}.fct_convenios
+    FROM IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.fct_convenios')
     GROUP BY sigla_uf
 ),
 emendas_uf AS (
@@ -24,7 +24,7 @@ emendas_uf AS (
         COUNT(*) AS qtd_emendas,
         CAST(SUM(valor_empenhado_brl) AS DECIMAL(18, 2)) AS total_empenhado_emendas_brl,
         CAST(SUM(valor_pago_brl) AS DECIMAL(18, 2)) AS total_pago_emendas_brl
-    FROM ${catalog}.${schema_gold_staging}.fct_emendas
+    FROM IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.fct_emendas')
     GROUP BY sigla_uf
 ),
 consolidado AS (

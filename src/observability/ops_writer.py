@@ -68,7 +68,7 @@ class OpsWriter:
         try:
             rows = _normalize_rows(records)
             df = self._spark.createDataFrame(rows)
-            df.write.format("delta").mode("append").saveAsTable(fqn)
+            df.write.format("delta").mode("append").option("mergeSchema", "true").saveAsTable(fqn)
             return True
         except Exception as exc:
             self._logger.warning(

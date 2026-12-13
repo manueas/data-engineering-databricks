@@ -4,7 +4,7 @@ WITH orgaos_convenios AS (
         MAX(nome_orgao) AS nome_orgao,
         MAX(codigo_orgao_maximo) AS codigo_orgao_maximo,
         MAX(nome_orgao_maximo) AS nome_orgao_maximo
-    FROM ${catalog}.${schema_silver}.convenios
+    FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.convenios')
     WHERE codigo_orgao IS NOT NULL AND TRIM(codigo_orgao) <> ''
     GROUP BY TRIM(codigo_orgao)
 ),

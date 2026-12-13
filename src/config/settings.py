@@ -93,6 +93,7 @@ class PipelineSettings:
     schema_gold: str = "gold"
     schema_gold_staging: str = "gold_staging"
     schema_ops: str = "ops"
+    schema_prefix: str = ""
     landing_volume: str = "raw_apis"
     time_travel_retention_days: int = 30
 
@@ -149,9 +150,17 @@ class PipelineSettings:
         """Build validated PipelineSettings from JSON configs, Widgets, and Secrets."""
         ovr = overrides or {}
         catalog = validate_sql_identifier(
-            ovr.get("catalog") or _read_widget(dbutils, "catalog", "workspace"),
+            ovr.get("catalog") or _read_widget(dbutils, "catalog", "gov_br_lakehouse"),
             label="catalog",
         )
+        raw_prefix = ovr.get("schema_prefix")
+        if raw_prefix is None:
+            raw_prefix = _read_widget(dbutils, "schema_prefix", "")
+        prefix = raw_prefix.strip()
+        schema_names = {
+            base: validate_sql_identifier(f"{prefix}{base}", label=f"schema_{base}")
+            for base in ("landing", "bronze", "silver", "gold", "gold_staging", "ops")
+        }
         raw_load_mode = ovr.get("load_mode") or _read_widget(dbutils, "load_mode", "incremental")
         load_mode = raw_load_mode.lower()
         if load_mode not in _VALID_LOAD_MODES:
@@ -215,5 +224,12 @@ class PipelineSettings:
             run_id=run_id,
             api_configs=api_configs,
             max_pages_override=max_pages_override,
+            schema_landing=schema_names["landing"],
+            schema_bronze=schema_names["bronze"],
+            schema_silver=schema_names["silver"],
+            schema_gold=schema_names["gold"],
+            schema_gold_staging=schema_names["gold_staging"],
+            schema_ops=schema_names["ops"],
+            schema_prefix=prefix,
             time_travel_retention_days=retention_days,
         )

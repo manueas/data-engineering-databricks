@@ -42,7 +42,7 @@ WITH base AS (
         _extraction_date,
         _ingested_at_utc,
         _run_id
-    FROM ${catalog}.${schema_bronze}.transparencia_emendas
+    FROM IDENTIFIER(:catalog || '.' || :schema_bronze || '.transparencia_emendas')
     WHERE codigoEmenda IS NOT NULL
 ),
 mapped AS (

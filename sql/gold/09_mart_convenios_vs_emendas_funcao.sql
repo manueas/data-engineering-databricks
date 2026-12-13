@@ -6,7 +6,7 @@ WITH emendas_agg AS (
         COUNT(*) AS qtd_emendas,
         CAST(SUM(valor_empenhado_brl) AS DECIMAL(18, 2)) AS total_empenhado_emendas_brl,
         CAST(SUM(valor_pago_brl) AS DECIMAL(18, 2)) AS total_pago_emendas_brl
-    FROM ${catalog}.${schema_gold_staging}.fct_emendas
+    FROM IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.fct_emendas')
     GROUP BY sigla_uf, ano, COALESCE(NULLIF(TRIM(funcao), ''), 'NÃO INFORMADA')
 ),
 convenios_uf_ano AS (
@@ -16,7 +16,7 @@ convenios_uf_ano AS (
         COUNT(*) AS qtd_convenios_uf_ano,
         CAST(SUM(valor_global_brl) AS DECIMAL(18, 2)) AS total_global_convenios_uf_ano_brl,
         CAST(SUM(valor_liberado_brl) AS DECIMAL(18, 2)) AS total_liberado_convenios_uf_ano_brl
-    FROM ${catalog}.${schema_gold_staging}.fct_convenios
+    FROM IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.fct_convenios')
     GROUP BY sigla_uf, CAST(SUBSTR(ano_mes, 1, 4) AS INT)
 ),
 macro_uf_ano AS (
@@ -25,7 +25,7 @@ macro_uf_ano AS (
         CAST(SUBSTR(ano_mes, 1, 4) AS INT) AS ano,
         CAST(AVG(ipca_mensal_pct) AS DECIMAL(10, 4)) AS ipca_medio_anual_pct,
         CAST(AVG(desvio_focus_ipca_pp) AS DECIMAL(10, 4)) AS desvio_focus_medio_pp
-    FROM ${catalog}.${schema_gold_staging}.dim_macro_mensal
+    FROM IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.dim_macro_mensal')
     GROUP BY sigla_uf, CAST(SUBSTR(ano_mes, 1, 4) AS INT)
 )
 SELECT

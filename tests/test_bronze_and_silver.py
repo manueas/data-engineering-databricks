@@ -180,8 +180,10 @@ def test_sql_runner_rendering_splitting_and_guards(tmp_path: Path) -> None:
     settings = _make_settings()
     sql_file = tmp_path / "sample.sql"
     sql_file.write_text(
-        "-- comment;\nSELECT '${catalog}' AS c, ';' AS semi FROM ${catalog}.${schema_bronze}.t;\n"
-        "SELECT '${run_date}' AS d;",
+        "-- comment :ignored_in_comment;\n"
+        "SELECT :catalog AS c, '12:00:00' AS ts, ';' AS semi "
+        "FROM IDENTIFIER(:catalog || '.' || :schema_bronze || '.t');\n"
+        "SELECT :run_date AS d;",
         encoding="utf-8",
     )
 
@@ -190,12 +192,21 @@ def test_sql_runner_rendering_splitting_and_guards(tmp_path: Path) -> None:
     results = runner.run_file("sample.sql")
     assert len(results) == 2
     assert spark.sql.call_count == 2
+    first_sql = spark.sql.call_args_list[0].args[0]
+    assert "'12:00:00'" in first_sql
+    assert "IDENTIFIER('workspace' || '.' || 'bronze' || '.t')" in first_sql
 
     with pytest.raises(SQLIdentifierError):
-        runner.render_sql("SELECT * FROM ${bad_table}", extra_params={"bad_table": "x; DROP TABLE"})
+        runner.render_sql(
+            "SELECT * FROM IDENTIFIER(:bad_table)",
+            extra_params={"bad_table": "x; DROP TABLE"},
+        )
 
-    with pytest.raises(ConfigValidationError, match="Unresolved SQL template placeholders"):
-        runner.render_sql("SELECT * FROM ${missing_var}")
+    with pytest.raises(ConfigValidationError, match="Unresolved SQL parameter markers"):
+        runner.render_sql("SELECT * FROM IDENTIFIER(:missing_var)")
+
+    with pytest.raises(ConfigValidationError, match="Deprecated"):
+        runner.render_sql("SELECT * FROM ${catalog}.${schema_bronze}.t")
 
     assert split_sql_statements("/* block ; */ SELECT 1; SELECT ';' ;") == [
         "SELECT 1",

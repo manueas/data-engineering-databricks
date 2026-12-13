@@ -1,0 +1,13 @@
+title = "Gitleaks configuration for Gov-BR Lakehouse"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow Databricks Workflow task_key identifiers in workflow JSON files"
+paths = [
+  '''workflows/gov_br_lakehouse_job\.json$''',
+]
+regexes = [
+  '''"task_key":\s*"[0-9]{2}_[a-z0-9_]+"''',
+]

@@ -10,8 +10,8 @@ WITH agg_orgao AS (
         CAST(SUM(f.valor_global_brl - f.valor_liberado_brl) AS DECIMAL(18, 2)) AS valor_retido_brl,
         CAST(AVG(f.pct_execucao_financeira) AS DECIMAL(10, 2)) AS pct_execucao_media,
         CAST(AVG(f.dias_desde_ultima_liberacao) AS DECIMAL(10, 2)) AS media_dias_sem_liberacao
-    FROM ${catalog}.${schema_gold_staging}.fct_convenios f
-    LEFT JOIN ${catalog}.${schema_gold_staging}.dim_orgao o
+    FROM IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.fct_convenios') f
+    LEFT JOIN IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.dim_orgao') o
         ON f.sk_orgao = o.sk_orgao
     GROUP BY f.sk_orgao, o.nome_orgao, o.nome_orgao_maximo
 )

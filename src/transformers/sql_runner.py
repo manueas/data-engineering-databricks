@@ -10,7 +10,8 @@ from src.config.settings import PipelineSettings, validate_sql_identifier
 from src.core.exceptions import ConfigValidationError, StorageError
 from src.core.logger import get_logger
 
-_PLACEHOLDER_RE = re.compile(r"\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
+_LEGACY_PLACEHOLDER_RE = re.compile(r"\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}")
+_PARAM_MARKER_RE = re.compile(r":([a-zA-Z_][a-zA-Z0-9_]*)")
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -100,7 +101,7 @@ class SQLRunner:
         *,
         extra_params: dict[str, str] | None = None,
     ) -> str:
-        """Substitute ${var} placeholders with validated identifiers and dates."""
+        """Substitute :param markers with validated single-quoted identifiers and dates."""
         params = self.default_params()
         if extra_params:
             for key, value in extra_params.items():
@@ -113,14 +114,66 @@ class SQLRunner:
                 else:
                     params[key] = validate_sql_identifier(value, label=key)
 
-        rendered = _PLACEHOLDER_RE.sub(
-            lambda m: params.get(m.group(1), m.group(0)),
-            sql_text,
-        )
-        unresolved = sorted(set(_PLACEHOLDER_RE.findall(rendered)))
+        legacy = sorted(set(_LEGACY_PLACEHOLDER_RE.findall(sql_text)))
+        if legacy:
+            raise ConfigValidationError(
+                f"Deprecated ${{param}} syntax is not allowed; migrate to :param: {legacy}"
+            )
+
+        out: list[str] = []
+        unresolved: set[str] = set()
+        in_single = False
+        in_double = False
+        i = 0
+        length = len(sql_text)
+
+        while i < length:
+            ch = sql_text[i]
+            nxt = sql_text[i + 1] if i + 1 < length else ""
+
+            if not in_single and not in_double:
+                if ch == "-" and nxt == "-":
+                    end = sql_text.find("\n", i)
+                    slice_end = length if end == -1 else end + 1
+                    out.append(sql_text[i:slice_end])
+                    i = slice_end
+                    continue
+                if ch == "/" and nxt == "*":
+                    end = sql_text.find("*/", i + 2)
+                    slice_end = length if end == -1 else end + 2
+                    out.append(sql_text[i:slice_end])
+                    i = slice_end
+                    continue
+                if ch == ":" and (
+                    i == 0
+                    or (
+                        sql_text[i - 1] != ":"
+                        and not sql_text[i - 1].isalnum()
+                        and sql_text[i - 1] != "_"
+                    )
+                ):
+                    match = _PARAM_MARKER_RE.match(sql_text, i)
+                    if match:
+                        name = match.group(1)
+                        if name in params:
+                            out.append(f"'{params[name]}'")
+                        else:
+                            unresolved.add(name)
+                            out.append(match.group(0))
+                        i = match.end()
+                        continue
+
+            if ch == "'" and not in_double:
+                in_single = not in_single
+            elif ch == '"' and not in_single:
+                in_double = not in_double
+
+            out.append(ch)
+            i += 1
+
         if unresolved:
-            raise ConfigValidationError(f"Unresolved SQL template placeholders: {unresolved}")
-        return rendered
+            raise ConfigValidationError(f"Unresolved SQL parameter markers: {sorted(unresolved)}")
+        return "".join(out)
 
     def load_and_render(
         self,

@@ -97,7 +97,8 @@ def test_ops_writer_fail_safe_and_spark_append() -> None:
         local_writer.table_fqn("unknown_table")
 
     spark = MagicMock()
-    writer_chain = spark.createDataFrame.return_value.write.format.return_value.mode.return_value
+    write_df = spark.createDataFrame.return_value.write
+    writer_chain = write_df.format.return_value.mode.return_value.option.return_value
     ops_writer = OpsWriter(spark=spark, catalog="workspace")
 
     assert ops_writer.write_api_call_telemetry([{"run_id": "r1", "entity": "convenios"}]) is True
