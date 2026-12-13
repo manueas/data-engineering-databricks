@@ -2,11 +2,11 @@ WITH municipios_dedup AS (
     SELECT
         TRIM(CAST(id AS STRING)) AS codigo_municipio_ibge,
         TRIM(CAST(nome AS STRING)) AS nome_municipio,
-        TRIM(CAST(microrregiao.mesorregiao.UF.id AS STRING)) AS codigo_uf_ibge,
-        UPPER(TRIM(CAST(microrregiao.mesorregiao.UF.sigla AS STRING))) AS sigla_uf,
-        TRIM(CAST(microrregiao.mesorregiao.UF.nome AS STRING)) AS nome_uf,
-        UPPER(TRIM(CAST(microrregiao.mesorregiao.UF.regiao.sigla AS STRING))) AS sigla_regiao,
-        TRIM(CAST(microrregiao.mesorregiao.UF.regiao.nome AS STRING)) AS nome_regiao,
+        TRIM(CAST(COALESCE(microrregiao.mesorregiao.UF.id, `regiao-imediata`.`regiao-intermediaria`.UF.id) AS STRING)) AS codigo_uf_ibge,
+        UPPER(TRIM(CAST(COALESCE(microrregiao.mesorregiao.UF.sigla, `regiao-imediata`.`regiao-intermediaria`.UF.sigla, 'NI') AS STRING))) AS sigla_uf,
+        TRIM(CAST(COALESCE(microrregiao.mesorregiao.UF.nome, `regiao-imediata`.`regiao-intermediaria`.UF.nome, 'Não Informado') AS STRING)) AS nome_uf,
+        UPPER(TRIM(CAST(COALESCE(microrregiao.mesorregiao.UF.regiao.sigla, `regiao-imediata`.`regiao-intermediaria`.UF.regiao.sigla, 'NI') AS STRING))) AS sigla_regiao,
+        TRIM(CAST(COALESCE(microrregiao.mesorregiao.UF.regiao.nome, `regiao-imediata`.`regiao-intermediaria`.UF.regiao.nome, 'Não Informado') AS STRING)) AS nome_regiao,
         _run_id,
         ROW_NUMBER() OVER (
             PARTITION BY CAST(id AS STRING)

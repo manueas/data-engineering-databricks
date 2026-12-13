@@ -80,3 +80,9 @@ Registro contínuo de descobertas técnicas, particularidades de APIs reais, com
   2. `pyspark.dbutils.DBUtils(spark)` falha em Spark Connect; `notebooks/_common.py` prioriza `from databricks.sdk.runtime import dbutils`.
   3. `workflows/gov_br_lakehouse_job.json` atualizado para `environments[].spec.client = "4"` (Python 3.12.3 + Databricks Connect 17.3.2) e nomes de gate exatos (`post_landing`, `post_bronze`, `post_silver`).
   4. `GateRunner` corrigido de `settings.landing_volume_path` (inexistente) para `settings.landing_base_path()`.
+
+---
+
+## 2026-12-13 — Validação E2E Real no Databricks Serverless (WAP Gate em Ação)
+- **Caso real do IBGE (`5101837 — Boa Esperança do Norte`):** Na primeira execução E2E até a Gold, o **Gate 4 (`gold_wap`)** bloqueou a promoção para `gold` ao detectar `null_ratio_sigla_uf` em `dim_geografia`. O motivo real na API do IBGE é que o município recém-emancipado (5.571º município) vem com `microrregiao = NULL`, trazendo a UF apenas na hierarquia moderna `` `regiao-imediata`.`regiao-intermediaria`.UF ``.
+- **Solução:** `sql/silver/03_ibge_localidades_pop.sql` passou a usar `COALESCE(microrregiao.mesorregiao.UF.*, `regiao-imediata`.`regiao-intermediaria`.UF.*)` e `sql/silver/01_convenios.sql` foi alinhado aos campos reais do payload CGU (`dimConvenio.numero/objeto`, `tipoInstrumento.descricao`, `convenente.cnpjFormatado/cpfFormatado`, `orgao.codigoSIAFI`, `municipioConvenente.*`).
