@@ -122,10 +122,10 @@ flowchart LR
 - **Dependência:** `E06`
 - **Objetivo:** Construir a camada de visualização executiva + DataOps com a IA do Databricks e coletar provas técnicas de performance/tuning.
 - **Tasks:**
-  - [ ] **T7.1** Criar o **Databricks AI/BI Dashboard** usando os 6 prompts documentados em `docs/DECISIONS.md` (5 abas de negócio + 1 aba DataOps sobre as 4 tabelas `ops.*`).
-  - [ ] **T7.2** Configurar **Databricks SQL Alerts** sobre `ops.pipeline_run_audit` (`status = 'FAILED'`) e `ops.data_quality_history` (`passed = FALSE AND severity = 'CRITICAL'`).
-  - [ ] **T7.3** Auditar e printar performance na UI do Databricks Serverless (**Query Profile**: Photon, `BroadcastHashJoin`, *Files Pruned / Data Skipping* antes/depois do `OPTIMIZE` + `CLUSTER BY`, *0 Spill to Disk*, `Catalog Explorer → History` e *Job Run Timeline*).
-  - [ ] **T7.4** Salvar todas as evidências organizadas em `docs/evidencias/` (DAG de 11 tarefas, histórico de execuções contínuas verdes, Time Travel, Query Profile e AI/BI Dashboard).
+  - [x] **T7.1** Criar o **Databricks AI/BI Dashboard** usando os 6 prompts documentados em `docs/DECISIONS.md` (5 abas de negócio + 1 aba DataOps sobre as 4 tabelas `ops.*`).
+  - [x] **T7.2** Configurar **Databricks SQL Alerts** sobre `ops.pipeline_run_audit` (`status = 'FAILED'`) e `ops.data_quality_history` (`passed = FALSE AND severity = 'CRITICAL'`).
+  - [x] **T7.3** Auditar e printar performance na UI do Databricks Serverless (**Query Profile**: Photon, `BroadcastHashJoin`, *Files Pruned / Data Skipping* antes/depois do `OPTIMIZE` + `CLUSTER BY`, *0 Spill to Disk*, `Catalog Explorer → History` e *Job Run Timeline*).
+  - [x] **T7.4** Salvar todas as evidências organizadas em `docs/evidencias/` (DAG de 11 tarefas, histórico de execuções contínuas verdes, Time Travel, Query Profile e AI/BI Dashboard).
 - **Critério de Aceite (DoD):** Dashboard publicado e funcional sobre a Gold/`ops.*` + evidências completas salvas em `docs/evidencias/`.
 
 ---
