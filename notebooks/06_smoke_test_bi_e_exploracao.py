@@ -30,29 +30,29 @@ logger = get_logger("notebook.06_smoke_test_bi_e_exploracao", run_id=settings.ru
 smoke_specs = {
     "q1_equidade_regional_uf": (
         "mart_equidade_regional_uf",
-        "sigla_uf, total_convenios, total_emendas, convenios_per_capita",
-        "ORDER BY convenios_per_capita DESC LIMIT 10",
+        "sigla_uf, qtd_convenios, qtd_emendas, investimento_per_capita_brl",
+        "ORDER BY investimento_per_capita_brl DESC LIMIT 10",
     ),
     "q2_gargalos_execucao_orgao": (
         "mart_gargalos_execucao_orgao",
-        "nome_orgao, qtd_convenios, taxa_desembolso_pct, qtd_execucao_parada",
-        "ORDER BY qtd_execucao_parada DESC LIMIT 10",
+        "nome_orgao, qtd_convenios, pct_execucao_media, qtd_alertas_parados",
+        "ORDER BY qtd_alertas_parados DESC LIMIT 10",
     ),
     "q3_erosao_inflacionaria_macro": (
         "dim_macro_mensal",
-        "ano_mes, sigla_uf, ipca_mensal_pct, metodo_ipca, taxa_ptax_media",
+        "ano_mes, sigla_uf, ipca_mensal_pct, origem_ipca, ptax_media_mensal",
         "ORDER BY ano_mes DESC LIMIT 10",
     ),
     "q4_convenios_vs_emendas_funcao": (
         "mart_convenios_vs_emendas_funcao",
-        "ano, sigla_uf, funcao_governo, valor_total_empenhado_emendas, "
-        "valor_total_repassado_convenios",
+        "ano, sigla_uf, tema_funcao, total_empenhado_emendas_brl, "
+        "total_liberado_convenios_uf_ano_brl",
         "LIMIT 10",
     ),
     "q5_execucao_parada_convenios": (
         "fct_convenios",
-        "id_convenio, sigla_uf, valor_global_brl, flag_execucao_parada",
-        "WHERE flag_execucao_parada = TRUE LIMIT 10",
+        "id_convenio, sigla_uf, valor_global_brl, alerta_execucao_parada",
+        "WHERE alerta_execucao_parada = TRUE LIMIT 10",
     ),
 }
 
