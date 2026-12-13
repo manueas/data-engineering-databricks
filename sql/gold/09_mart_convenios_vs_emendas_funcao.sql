@@ -61,7 +61,7 @@ geografia_uf AS (
     SELECT
         sigla_uf,
         MAX(nome_regiao) AS nome_regiao,
-        MAX(tipo_escopo_geografico) AS tipo_escopo_geografico
+        MAX(tipo_entidade_geografica) AS tipo_escopo_geografico
     FROM IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.dim_geografia')
     GROUP BY sigla_uf
 ),
