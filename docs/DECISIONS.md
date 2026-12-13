@@ -110,11 +110,11 @@
 - **Contexto:** Gravar diretamente na tabela Gold oficial antes de validar qualidade expõe dashboards e usuários de negócio a dados corrompidos ou inconsistentes.
 - **Decisão:** Reaproveitar e expandir o padrão **Write-Audit-Publish (WAP)** com `DataQualityEngine` (Padrão *Strategy* via `DataQualityRule(ABC)`):
   1. **Write:** Grava as tabelas Gold primeiro em *staging* (`gold.*_staging`).
-  2. **Audit:** Executa regras de `RowCount`, `Schema`, `NullRatio`, `Uniqueness`, `Range`, `AllowedValues` e a nova **`ReferentialIntegrityRule`** (validando que FKs de `fct_convenios`/`fct_emendas` existem nas dimensões `dim_*`). Exporta relatórios JSON e CSV no Volume UC **antes** do Fail-Fast.
-  3. **Publish:** Somente se 100% das regras `CRITICAL` passarem, promove para as tabelas Gold oficiais.
-- **Alternativas Consideradas:** (1) Validar após publicar na Gold — cria janela de exposição de dados corrompidos; (2) Falhar sem exportar relatório — dificulta a auditoria da causa raiz.
+  2. **Audit:** Executa regras de `RowCount`, `Schema`, `NullRatio`, `Uniqueness`, `Range`, `AllowedValues` e a nova **`ReferentialIntegrityRule`** (validando que FKs de `fct_convenios`/`fct_emendas` existem nas dimensões `dim_*`). Persiste 100% dos resultados na tabela Delta **`ops.data_quality_history`** no Unity Catalog **antes** do Fail-Fast.
+  3. **Publish:** Somente se 100% das regras `ERROR` passarem, promove para as tabelas Gold oficiais.
+- **Alternativas Consideradas:** (1) Validar após publicar na Gold — cria janela de exposição de dados corrompidos; (2) Exportar relatórios JSON/CSV avulsos em Volume — redundante com `ops.data_quality_history` e mais difícil de consultar no AI/BI Dashboard e SQL Alerts.
 - **Fundamentação:** *DAMA-DMBOK* (6 dimensões de Data Quality) + *Fundamentals of Data Engineering* (DataOps & Circuit Breakers de Qualidade).
-- **Consequências:** Garantia arquitetural de que dados inválidos jamais atingem o AI/BI Dashboard, com trilha completa de auditoria em JSON/CSV.
+- **Consequências:** Garantia arquitetural de que dados inválidos jamais atingem o AI/BI Dashboard, com trilha completa de auditoria 100% em tabela Delta (`ops.data_quality_history`).
 
 ---
 
@@ -204,7 +204,7 @@ Use esta seção como roteiro de estudo para defender cada escolha com postura d
 > **Resposta:** São propósitos complementares da camada de Serving. O **Star Schema** fornece a modelagem dimensional normalizada, reutilizável e governada para exploração *ad-hoc* e *drill-down* (inclusive cruzando `fct_convenios` e `fct_emendas` via dimensões conformadas `dim_geografia` e `dim_tempo`). Já os **3 Data Marts pré-agregados** blindam o BI contra dois erros clássicos de analistas: somar `populacao_uf` duplicada (problema de *fan-out*) e tirar média simples de `taxa_execucao_pct` em vez da média ponderada (`SUM(valor_liberado) / SUM(valor_global)`).
 
 ### 8. *"Como funciona o padrão Write-Audit-Publish (WAP) na sua camada Gold?"*
-> **Resposta:** Em vez de sobrescrever a tabela Gold diretamente e validar depois, o notebook `04` escreve o resultado em **tabelas de staging (`gold.*_staging`)**. O notebook `05` executa o `DataQualityEngine` sobre o staging (checando schema, nulos, unicidade, intervalos, domínio e **integridade referencial** entre Fato e Dimensão), exporta os relatórios JSON/CSV no Volume UC para auditoria e **somente se 100% das regras `CRITICAL` passarem** promove os dados para a Gold oficial. Se falhar, o consumidor final nunca vê dado corrompido.
+> **Resposta:** Em vez de sobrescrever a tabela Gold diretamente e validar depois, o notebook `04` escreve o resultado em **tabelas de staging (`gold_staging.*`)**. O notebook `05` executa o `DataQualityEngine` sobre o staging (checando schema, nulos, unicidade, intervalos, domínio e **integridade referencial** entre Fato e Dimensão), grava o histórico de regras na tabela Delta `ops.data_quality_history` para auditoria e **somente se 100% das regras `ERROR` passarem** promove os dados para a Gold oficial. Se falhar, o consumidor final nunca vê dado corrompido.
 
 ### 9. *"Qual a diferença entre `OPTIMIZE`, `ZORDER`/`CLUSTER BY` e `VACUUM` no Delta Lake, e por que manter 168 horas no `VACUUM`?"*
 > **Resposta:**

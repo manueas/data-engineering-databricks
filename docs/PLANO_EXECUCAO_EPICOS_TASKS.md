@@ -97,9 +97,9 @@ flowchart LR
     - Dimensões: `01_dim_tempo.sql`, `02_dim_geografia.sql` (com membros especiais `BR`/`EX`/`RG`/`NI`), `03_dim_orgao.sql`, `04_dim_macro_mensal.sql` (reaproveita fallback `REGIONAL_UF` → `NACIONAL_FALLBACK` + adiciona desvio Focus).
     - Fatos: `05_fct_convenios.sql` (reaproveita contrapartida, USD, erosão inflacionária, alerta execução parada e Window Functions), `06_fct_emendas.sql` (novo).
     - Data Marts: `07_mart_equidade_regional_uf.sql` e `08_mart_gargalos_execucao_orgao.sql` (reaproveitados/adaptados), `09_mart_convenios_vs_emendas_funcao.sql` (novo).
-  - [x] **T5.2** `[REAPROVEITAR + EVOLUIR]` Trazer `DataQualityRule(ABC)` e `DataQualityEngine` (WAP + export JSON/CSV) de `gov-br-convenios-pipeline`, adicionar `ReferentialIntegrityRule`, gravação em `ops.data_quality_history` e criar `src/quality/gate_runner.py` (Gates 1–5).
+  - [x] **T5.2** `[REAPROVEITAR + EVOLUIR]` Trazer `DataQualityRule(ABC)` e `DataQualityEngine` (WAP + gravação em `ops.data_quality_history`) de `gov-br-convenios-pipeline`, adicionar `ReferentialIntegrityRule` e criar `src/quality/gate_runner.py` (Gates 1–5).
   - [x] **T5.3** Implementar `src/governance/catalog_comments.py` (`COMMENT ON TABLE` + `ALTER COLUMN COMMENT` em toda a Gold) e `src/governance/delta_manager.py` (`OPTIMIZE`, `VACUUM RETAIN 720 HOURS`, `DESCRIBE HISTORY` e consulta `VERSION AS OF`).
-  - [x] **T5.4** Escrever `tests/test_quality_engine.py` (incluindo `ReferentialIntegrityRule`, export antes do fail-fast e bloqueio WAP) e `tests/test_governance_and_gold.py`.
+  - [x] **T5.4** Escrever `tests/test_quality_engine.py` (incluindo `ReferentialIntegrityRule`, gravação em `ops.data_quality_history` antes do fail-fast e bloqueio WAP) e `tests/test_governance_and_gold.py`.
 - **Critério de Aceite (DoD):** Suíte completa `pytest` verde (>= 80% cobertura em `src/`), todas as tabelas Gold cobertas por regras DQ e comentários de catálogo.
 
 ---
