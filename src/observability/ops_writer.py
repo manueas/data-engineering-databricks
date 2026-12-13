@@ -28,7 +28,8 @@ def _normalize_rows(records: list[Any]) -> list[dict[str, Any]]:
             rows.append(dict(item))
         else:
             raise TypeError(f"Unsupported ops record type: {type(item).__name__}")
-    return rows
+    non_null_keys = {k for row in rows for k, v in row.items() if v is not None}
+    return [{k: v for k, v in row.items() if k in non_null_keys} for row in rows]
 
 
 class OpsWriter:

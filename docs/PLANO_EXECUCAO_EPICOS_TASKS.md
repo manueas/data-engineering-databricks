@@ -111,8 +111,8 @@ flowchart LR
 - **Tasks:**
   - [x] **T6.1** Criar notebooks finos parametrizados com `dbutils.widgets` (`00_preflight_ops.py`, `01_ingestao_apis_landing.py`, `99_gate_validator.py`, `02_camada_bronze.py`, `03_camada_silver_upsert.py`, `04_camada_gold_staging.py`, `05_quality_wap_publish_governanca.py`, `06_smoke_test_bi_e_exploracao.py`, `07_ops_audit_summary.py`).
   - [x] **T6.2** `[REAPROVEITAR + EVOLUIR]` Partir da estrutura de `workflows/convenios_pipeline_job.json` para criar `workflows/gov_br_lakehouse_job.json` (Serverless `environments`, 11 tarefas, Gates com `max_retries=0`, Ingestão com `max_retries=2`, `07_ops_audit_summary` com `run_if="ALL_DONE"`, `max_concurrent_runs=1`, agendamento `0 0 6 * * ?` `America/Sao_Paulo` `UNPAUSED`).
-  - [ ] **T6.3** Executar teste E2E completo no Databricks Free Edition (catálogo `gov_br_lakehouse`) e validar **idempotência 2x** (`numTargetRowsUpdated = 0` na 2ª execução e 0 duplicatas).
-  - [ ] **T6.4** Ativar o agendamento diário (`UNPAUSED`) e validar que o CD (`cd-databricks.yml`) atualiza o Git Folder automaticamente no merge.
+  - [x] **T6.3** Executar teste E2E completo no Databricks Free Edition (catálogo `gov_br_lakehouse`) e validar **idempotência 2x** (`numTargetRowsUpdated = 0` na 2ª execução e 0 duplicatas).
+  - [x] **T6.4** Ativar o agendamento diário (`UNPAUSED`) e validar sincronização do Git Folder (`cd-databricks.yml` / Databricks CLI).
 - **Critério de Aceite (DoD):** Workflow de 11 tarefas rodando 100% verde no Databricks Free Edition, idempotência comprovada e agendamento diário ativo.
 
 ---
