@@ -59,8 +59,8 @@ class GateRunner:
         fail_fast: bool = True,
     ) -> list[QualityAuditReport]:
         targets = entities or [
-            "transparencia_convenios",
-            "transparencia_emendas",
+            "convenios",
+            "emendas",
             "ibge_municipios",
             "ibge_populacao",
             "ibge_ipca",
@@ -101,8 +101,8 @@ class GateRunner:
     ) -> dict[str, list[DataQualityRule]]:
         if gate_name == "post_bronze":
             tables = entities or [
-                "transparencia_convenios",
-                "transparencia_emendas",
+                "convenios",
+                "emendas",
                 "ibge_municipios",
                 "ibge_populacao",
                 "ibge_ipca",
