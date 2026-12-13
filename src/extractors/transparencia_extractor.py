@@ -33,7 +33,11 @@ class TransparenciaConveniosExtractor(BaseExtractor):
     """Extract CGU Convênios using 31-day date windows and page_number pagination."""
 
     def build_requests(self) -> list[ExtractionRequest]:
-        windows = build_monthly_windows(self.settings.start_date, self.settings.end_date)
+        windows = build_monthly_windows(
+            self.settings.start_date,
+            self.settings.end_date,
+            max_days=30,
+        )
         url = self.config.full_url()
         requests_list: list[ExtractionRequest] = []
         for win_start, win_end in windows:
