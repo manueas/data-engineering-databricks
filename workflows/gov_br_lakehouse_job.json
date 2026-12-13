@@ -1,0 +1,253 @@
+{
+  "name": "gov-br-lakehouse-daily-pipeline",
+  "description": "Gov-BR Financas Publicas & Macro Lakehouse (Serverless Medallion + WAP + Unity Catalog)",
+  "max_concurrent_runs": 1,
+  "timeout_seconds": 7200,
+  "schedule": {
+    "quartz_cron_expression": "0 0 6 * * ?",
+    "timezone_id": "America/Sao_Paulo",
+    "pause_status": "UNPAUSED"
+  },
+  "git_source": {
+    "git_url": "https://github.com/manueas/data-engineering-databricks.git",
+    "git_provider": "gitHub",
+    "git_branch": "main"
+  },
+  "environments": [
+    {
+      "environment_key": "serverless_default",
+      "spec": {
+        "client": "2",
+        "dependencies": [
+          "requests>=2.31.0,<3.0.0"
+        ]
+      }
+    }
+  ],
+  "parameters": [
+    {
+      "name": "catalog",
+      "default": "gov_br_lakehouse"
+    },
+    {
+      "name": "schema_prefix",
+      "default": ""
+    },
+    {
+      "name": "start_date",
+      "default": "AUTO"
+    },
+    {
+      "name": "end_date",
+      "default": "AUTO"
+    },
+    {
+      "name": "load_mode",
+      "default": "incremental"
+    },
+    {
+      "name": "entities",
+      "default": "all"
+    },
+    {
+      "name": "max_pages_override",
+      "default": ""
+    },
+    {
+      "name": "run_id",
+      "default": "{{job.run_id}}"
+    }
+  ],
+  "tasks": [
+    {
+      "task_key": "00_preflight_ops",
+      "description": "Validate catalog, schemas, UC Volume, Secrets, and HTTPS reachability",
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/00_preflight_ops",
+        "source": "GIT"
+      },
+      "max_retries": 1,
+      "min_retry_interval_millis": 15000,
+      "timeout_seconds": 600
+    },
+    {
+      "task_key": "01_ingestao_apis_landing",
+      "description": "Extract 6 government APIs into Unity Catalog Volume JSON + _manifest.json",
+      "depends_on": [
+        {
+          "task_key": "00_preflight_ops"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/01_ingestao_apis_landing",
+        "source": "GIT"
+      },
+      "max_retries": 2,
+      "min_retry_interval_millis": 30000,
+      "timeout_seconds": 2400
+    },
+    {
+      "task_key": "gate_01_landing",
+      "description": "Quality Gate 1: verify Landing manifests and non-empty raw files",
+      "depends_on": [
+        {
+          "task_key": "01_ingestao_apis_landing"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/99_gate_validator",
+        "source": "GIT",
+        "base_parameters": {
+          "gate_name": "gate_01_landing"
+        }
+      },
+      "max_retries": 0,
+      "timeout_seconds": 300
+    },
+    {
+      "task_key": "02_camada_bronze",
+      "description": "Ingest Landing JSONs into Bronze Delta with _metadata.file_path and quarantine",
+      "depends_on": [
+        {
+          "task_key": "gate_01_landing"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/02_camada_bronze",
+        "source": "GIT"
+      },
+      "max_retries": 1,
+      "min_retry_interval_millis": 15000,
+      "timeout_seconds": 1200
+    },
+    {
+      "task_key": "gate_02_bronze",
+      "description": "Quality Gate 2: verify Bronze Delta row counts",
+      "depends_on": [
+        {
+          "task_key": "02_camada_bronze"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/99_gate_validator",
+        "source": "GIT",
+        "base_parameters": {
+          "gate_name": "gate_02_bronze"
+        }
+      },
+      "max_retries": 0,
+      "timeout_seconds": 300
+    },
+    {
+      "task_key": "03_camada_silver_upsert",
+      "description": "Idempotent Delta MERGE INTO with _record_hash and LGPD masking",
+      "depends_on": [
+        {
+          "task_key": "gate_02_bronze"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/03_camada_silver_upsert",
+        "source": "GIT"
+      },
+      "max_retries": 1,
+      "min_retry_interval_millis": 15000,
+      "timeout_seconds": 1200
+    },
+    {
+      "task_key": "gate_03_silver",
+      "description": "Quality Gate 3: verify Silver uniqueness, nulls, and value ranges",
+      "depends_on": [
+        {
+          "task_key": "03_camada_silver_upsert"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/99_gate_validator",
+        "source": "GIT",
+        "base_parameters": {
+          "gate_name": "gate_03_silver"
+        }
+      },
+      "max_retries": 0,
+      "timeout_seconds": 600
+    },
+    {
+      "task_key": "04_camada_gold_staging",
+      "description": "Materialize Star Schema and 3 Data Marts into gold_staging (WAP Write)",
+      "depends_on": [
+        {
+          "task_key": "gate_03_silver"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/04_camada_gold_staging",
+        "source": "GIT"
+      },
+      "max_retries": 1,
+      "min_retry_interval_millis": 15000,
+      "timeout_seconds": 1200
+    },
+    {
+      "task_key": "05_quality_wap_publish_governanca",
+      "description": "Gate 4 WAP Audit, promote to Gold, Unity Catalog comments, OPTIMIZE/VACUUM, Time Travel",
+      "depends_on": [
+        {
+          "task_key": "04_camada_gold_staging"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/05_quality_wap_publish_governanca",
+        "source": "GIT"
+      },
+      "max_retries": 0,
+      "timeout_seconds": 1200
+    },
+    {
+      "task_key": "06_smoke_test_bi_e_exploracao",
+      "description": "Validate the 5 analytical business questions on published Gold tables",
+      "depends_on": [
+        {
+          "task_key": "05_quality_wap_publish_governanca"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/06_smoke_test_bi_e_exploracao",
+        "source": "GIT"
+      },
+      "max_retries": 1,
+      "min_retry_interval_millis": 15000,
+      "timeout_seconds": 600
+    },
+    {
+      "task_key": "07_ops_audit_summary",
+      "description": "Always-run audit summary writing final run status to ops.pipeline_run_audit",
+      "depends_on": [
+        {
+          "task_key": "06_smoke_test_bi_e_exploracao"
+        }
+      ],
+      "run_if": "ALL_DONE",
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/07_ops_audit_summary",
+        "source": "GIT"
+      },
+      "max_retries": 0,
+      "timeout_seconds": 300
+    }
+  ],
+  "queue": {
+    "enabled": true
+  }
+}

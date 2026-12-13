@@ -164,3 +164,32 @@ def test_logger_redacts_registered_secrets_and_headers() -> None:
     assert formatted["run_id"] == "run-abc-123"
     assert "super-secret-cgu-key" not in formatted["message"]
     clear_registered_secrets()
+
+
+def test_pipeline_settings_default_catalog_and_schema_prefix(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TRANSPARENCIA_API_KEY", "dummy-key-1234")
+    default_settings = PipelineSettings.from_runtime(
+        config_dir="config/apis",
+        reference_date=date(2026, 12, 12),
+    )
+    assert default_settings.catalog == "gov_br_lakehouse"
+    assert default_settings.schema_prefix == ""
+    assert default_settings.schema_gold == "gold"
+
+    prefixed = PipelineSettings.from_runtime(
+        config_dir="config/apis",
+        overrides={"catalog": "workspace", "schema_prefix": "gov_br_"},
+        reference_date=date(2026, 12, 12),
+    )
+    assert prefixed.fqn(prefixed.schema_gold, "dim_tempo") == "workspace.gov_br_gold.dim_tempo"
+    assert prefixed.landing_base_path() == "/Volumes/workspace/gov_br_landing/raw_apis"
+
+    with pytest.raises(SQLIdentifierError):
+        PipelineSettings.from_runtime(
+            config_dir="config/apis",
+            overrides={"schema_prefix": "bad-prefix!"},
+            reference_date=date(2026, 12, 12),
+        )
+    clear_registered_secrets()
