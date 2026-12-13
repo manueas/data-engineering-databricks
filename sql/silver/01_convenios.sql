@@ -1,20 +1,24 @@
 WITH base AS (
     SELECT
-        CAST(COALESCE(id, dimConvenio.id) AS STRING) AS id_convenio,
-        TRIM(CAST(numero AS STRING)) AS numero_convenio,
+        CAST(id AS STRING) AS id_convenio,
+        TRIM(CAST(dimConvenio.numero AS STRING)) AS numero_convenio,
         TRIM(CAST(situacao AS STRING)) AS situacao,
-        TRIM(CAST(tipoInstrumento AS STRING)) AS tipo_instrumento,
-        TRIM(CAST(objeto AS STRING)) AS objeto,
-        REGEXP_REPLACE(TRIM(CAST(convenente.cnpj AS STRING)), '[^0-9]', '') AS doc_convenente_limpo,
+        TRIM(CAST(tipoInstrumento.descricao AS STRING)) AS tipo_instrumento,
+        TRIM(CAST(dimConvenio.objeto AS STRING)) AS objeto,
+        REGEXP_REPLACE(
+            TRIM(CAST(COALESCE(convenente.cnpjFormatado, convenente.cpfFormatado) AS STRING)),
+            '[^0-9]',
+            ''
+        ) AS doc_convenente_limpo,
         TRIM(CAST(convenente.nome AS STRING)) AS nome_convenente_bruto,
-        TRIM(CAST(orgao.codigo AS STRING)) AS codigo_orgao,
+        TRIM(CAST(orgao.codigoSIAFI AS STRING)) AS codigo_orgao,
         TRIM(CAST(orgao.nome AS STRING)) AS nome_orgao,
         TRIM(CAST(orgao.orgaoMaximo.codigo AS STRING)) AS codigo_orgao_maximo,
         TRIM(CAST(orgao.orgaoMaximo.nome AS STRING)) AS nome_orgao_maximo,
-        TRIM(CAST(municipio.codigoIBGE AS STRING)) AS codigo_municipio_ibge,
-        TRIM(CAST(municipio.nomeIBGE AS STRING)) AS nome_municipio,
-        TRIM(CAST(municipio.uf.sigla AS STRING)) AS raw_uf_sigla,
-        TRIM(CAST(municipio.uf.nome AS STRING)) AS raw_uf_nome,
+        TRIM(CAST(municipioConvenente.codigoIBGE AS STRING)) AS codigo_municipio_ibge,
+        TRIM(CAST(municipioConvenente.nomeIBGE AS STRING)) AS nome_municipio,
+        TRIM(CAST(municipioConvenente.uf.sigla AS STRING)) AS raw_uf_sigla,
+        TRIM(CAST(municipioConvenente.uf.nome AS STRING)) AS raw_uf_nome,
         COALESCE(
             TRY_TO_DATE(TRIM(CAST(dataInicioVigencia AS STRING)), 'yyyy-MM-dd'),
             TRY_TO_DATE(TRIM(CAST(dataInicioVigencia AS STRING)), 'dd/MM/yyyy')
@@ -50,7 +54,7 @@ WITH base AS (
         _ingested_at_utc,
         _run_id
     FROM IDENTIFIER(:catalog || '.' || :schema_bronze || '.convenios')
-    WHERE COALESCE(id, dimConvenio.id) IS NOT NULL
+    WHERE id IS NOT NULL
 ),
 normalized AS (
     SELECT
