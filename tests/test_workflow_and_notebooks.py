@@ -39,9 +39,8 @@ def test_all_expected_notebooks_exist_with_databricks_header_and_valid_syntax() 
         path = notebooks_dir / filename
         assert path.exists(), f"Missing notebook: {path}"
         content = path.read_text(encoding="utf-8")
-        assert content.startswith(
-            "# Databricks notebook source"
-        ), f"{filename} must start with '# Databricks notebook source'"
+        header = "# Databricks notebook source"
+        assert content.startswith(header), f"{filename} missing Databricks header"
         assert "register_common_widgets" in content
         ast.parse(content, filename=str(path))
 
