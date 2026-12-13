@@ -18,7 +18,7 @@ WITH municipios_dedup AS (
 pop_uf_exploded AS (
     SELECT
         TRIM(CAST(s.localidade.id AS STRING)) AS codigo_uf_ibge,
-        TRY_CAST(NULLIF(NULLIF(TRIM(CAST(v.value AS STRING)), '...'), '-') AS BIGINT) AS populacao_uf_censo_2022,
+        TRY_CAST(NULLIF(NULLIF(TRIM(CAST(v AS STRING)), '...'), '-') AS BIGINT) AS populacao_uf_censo_2022,
         ROW_NUMBER() OVER (
             PARTITION BY CAST(s.localidade.id AS STRING)
             ORDER BY p._ingested_at_utc DESC, p._extraction_date DESC
