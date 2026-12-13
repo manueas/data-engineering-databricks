@@ -99,10 +99,23 @@ GOLD_CATALOG_COMMENTS: dict[str, dict[str, Any]] = {
     },
     "mart_convenios_vs_emendas_funcao": {
         "table": (
-            "Data Mart comparativo entre emendas por função orçamentária e convênios por UF/ano."
+            "Data Mart comparativo sem fan-out no grão (sigla_uf, ano, tema_funcao) via FULL "
+            "OUTER JOIN entre emendas e convênios (mapeados por Ministério -> Função)."
         ),
         "columns": {
-            "tema_funcao": "Função orçamentária normalizada da emenda.",
+            "nome_regiao": (
+                "Região geográfica da UF ou abrangência (Nacional/Exterior/Não Informada)."
+            ),
+            "tipo_escopo_geografico": (
+                "Classificação de escopo: UF, NACIONAL, EXTERIOR, REGIONAL ou NAO_INFORMADO."
+            ),
+            "tema_funcao": (
+                "Função orçamentária normalizada (emendas nativa; convênios por Ministério)."
+            ),
+            "total_global_convenios_brl": (
+                "Valor global alocado em convênios (aditivo sem fan-out)."
+            ),
+            "total_liberado_convenios_brl": ("Valor liberado em convênios (aditivo sem fan-out)."),
             "ratio_emendas_sobre_convenios": (
                 "Razão entre valor pago em emendas e convênios liberados."
             ),

@@ -106,3 +106,16 @@ def test_ops_writer_fail_safe_and_spark_append() -> None:
 
     spark.createDataFrame.side_effect = RuntimeError("delta lock conflict")
     assert ops_writer.write_data_quality_history([{"run_id": "r1"}]) is False
+
+
+def test_ops_writer_strips_all_empty_collections() -> None:
+    spark = MagicMock()
+    writer = OpsWriter(spark=spark, catalog="workspace")
+    rows = [
+        {"run_id": "r1", "entity": "cgu", "unmapped_status_codes": [], "latencies_ms": [12.5]},
+        {"run_id": "r1", "entity": "ibge", "unmapped_status_codes": [], "latencies_ms": [8.0]},
+    ]
+    assert writer.write_api_call_telemetry(rows) is True
+    passed_rows = spark.createDataFrame.call_args[0][0]
+    assert all("unmapped_status_codes" not in row for row in passed_rows)
+    assert all("latencies_ms" in row for row in passed_rows)

@@ -29,6 +29,8 @@ logger = get_logger("notebook.01_ingestao_apis_landing", run_id=settings.run_id)
 
 # COMMAND ----------
 
+from datetime import UTC, datetime  # noqa: E402
+
 http_client = ResilientHTTPClient()
 results = []
 telemetry_rows = []
@@ -40,7 +42,19 @@ for entity in settings.entities:
         tracker.rows_out = result.record_count
         results.append(result)
         if result.telemetry:
-            telemetry_rows.append({"run_id": settings.run_id, "entity": entity, **result.telemetry})
+            unmapped = result.telemetry.get("unmapped_status_codes") or []
+            telemetry_rows.append(
+                {
+                    "run_id": settings.run_id,
+                    "entity": entity,
+                    "is_stale_fallback": result.is_stale_fallback,
+                    "pages_fetched": result.pages_fetched,
+                    "record_count": result.record_count,
+                    "recorded_at_utc": datetime.now(UTC).isoformat(),
+                    **result.telemetry,
+                    "unmapped_status_codes": ",".join(str(c) for c in unmapped),
+                }
+            )
 
 ops_writer.write_layer_step_metrics([m.to_dict() for m in obs.steps])
 ops_writer.write_api_call_telemetry(telemetry_rows)
