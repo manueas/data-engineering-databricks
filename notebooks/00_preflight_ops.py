@@ -61,7 +61,7 @@ http_client = ResilientHTTPClient()
 for entity in settings.entities:
     cfg = settings.api_configs[entity]
     with obs.track_step("preflight", entity):
-        ok = http_client.preflight_check(cfg.base_url, timeout=min(cfg.timeout_s, 10))
+        ok = http_client.preflight_check(cfg.base_url, timeout=min(cfg.timeout_seconds[0], 10.0))
         if not ok:
             raise RuntimeError(f"HTTPS preflight failed for {entity} ({cfg.base_url})")
 
