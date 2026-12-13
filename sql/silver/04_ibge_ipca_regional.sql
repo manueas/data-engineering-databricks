@@ -23,28 +23,17 @@ dedup AS (
         nivel_territorial,
         CASE
             WHEN codigo_localidade_ibge = '1' THEN 'BR'
-            WHEN codigo_localidade_ibge IN ('11','12','13','14','15','16','17') THEN
-                CASE codigo_localidade_ibge
+            WHEN LENGTH(codigo_localidade_ibge) IN (2, 4, 7) THEN
+                CASE SUBSTR(codigo_localidade_ibge, 1, 2)
                     WHEN '11' THEN 'RO' WHEN '12' THEN 'AC' WHEN '13' THEN 'AM'
-                    WHEN '14' THEN 'RR' WHEN '15' THEN 'PA' WHEN '16' THEN 'AP' ELSE 'TO'
-                END
-            WHEN codigo_localidade_ibge IN ('21','22','23','24','25','26','27','28','29') THEN
-                CASE codigo_localidade_ibge
+                    WHEN '14' THEN 'RR' WHEN '15' THEN 'PA' WHEN '16' THEN 'AP' WHEN '17' THEN 'TO'
                     WHEN '21' THEN 'MA' WHEN '22' THEN 'PI' WHEN '23' THEN 'CE'
                     WHEN '24' THEN 'RN' WHEN '25' THEN 'PB' WHEN '26' THEN 'PE'
-                    WHEN '27' THEN 'AL' WHEN '28' THEN 'SE' ELSE 'BA'
-                END
-            WHEN codigo_localidade_ibge IN ('31','32','33','35') THEN
-                CASE codigo_localidade_ibge
-                    WHEN '31' THEN 'MG' WHEN '32' THEN 'ES' WHEN '33' THEN 'RJ' ELSE 'SP'
-                END
-            WHEN codigo_localidade_ibge IN ('41','42','43') THEN
-                CASE codigo_localidade_ibge
-                    WHEN '41' THEN 'PR' WHEN '42' THEN 'SC' ELSE 'RS'
-                END
-            WHEN codigo_localidade_ibge IN ('50','51','52','53') THEN
-                CASE codigo_localidade_ibge
-                    WHEN '50' THEN 'MS' WHEN '51' THEN 'MT' WHEN '52' THEN 'GO' ELSE 'DF'
+                    WHEN '27' THEN 'AL' WHEN '28' THEN 'SE' WHEN '29' THEN 'BA'
+                    WHEN '31' THEN 'MG' WHEN '32' THEN 'ES' WHEN '33' THEN 'RJ' WHEN '35' THEN 'SP'
+                    WHEN '41' THEN 'PR' WHEN '42' THEN 'SC' WHEN '43' THEN 'RS'
+                    WHEN '50' THEN 'MS' WHEN '51' THEN 'MT' WHEN '52' THEN 'GO' WHEN '53' THEN 'DF'
+                    ELSE 'RG'
                 END
             ELSE 'RG'
         END AS sigla_uf,

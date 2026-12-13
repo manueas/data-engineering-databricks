@@ -96,6 +96,7 @@ def build_gold_quality_rules(
             RowCountRule(min_rows=1),
             UniquenessRule(("sigla_uf", "ano", "tema_funcao")),
             RangeRule("total_empenhado_emendas_brl", min_value=0.0),
+            RangeRule("total_global_convenios_brl", min_value=0.0),
         ],
     }
 

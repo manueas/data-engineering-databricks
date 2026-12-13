@@ -256,19 +256,19 @@ Use esta seção como roteiro de estudo para defender cada escolha com postura d
 
 ### Prompt 1 — Visão Executiva (KPIs & Tendência Mensal)
 ```text
-Usando a tabela gold.mart_equidade_regional_uf, crie uma página executiva de Finanças Públicas contendo:
-1. Quatro KPIs (Counters): Valor Global Total (BRL), Valor Global Total (USD), Taxa de Execução Ponderada (calcule SUM(valor_liberado_brl) / SUM(valor_global_brl) * 100, NUNCA média simples) e Total de Contrapartida Local (BRL).
+Usando a tabela gold.fct_convenios com junção a gold.dim_geografia (para nome_regiao), crie uma página executiva de Finanças Públicas contendo:
+1. Quatro KPIs (Counters): Valor Global Total (BRL), Valor Global Total (USD), Taxa de Execução Ponderada (calcule SUM(valor_liberado_brl) / NULLIF(SUM(valor_global_brl), 0) * 100, NUNCA média simples) e Total de Contrapartida Local (BRL) via valor_contrapartida_brl.
 2. Um gráfico de barras e linha combinados por ano_mes mostrando Valor Global vs. Valor Liberado (barras) e Taxa de Execução Ponderada % (linha).
-3. Filtros globais de página para ano, regiao e sigla_uf.
+3. Filtros globais de página para ano (derivado de ano_mes), nome_regiao e sigla_uf.
 Formate valores monetários em R$ / US$ e percentuais com 2 casas decimais.
 ```
 
 ### Prompt 2 — Equidade Regional *Per Capita* (Volume Absoluto vs. Equidade)
 ```text
 Usando a tabela gold.mart_equidade_regional_uf (e NÃO a tabela fato para evitar duplicação de população), crie duas visualizações lado a lado:
-1. Ranking horizontal (Top 10 UFs) por Valor Global Absoluto (BRL).
-2. Ranking horizontal (Top 10 UFs) por Valor Per Capita (calcule SUM(valor_global_brl) / MAX(populacao_censo_2022)).
-Adicione um gráfico de dispersão (Scatter Plot) comparando populacao_censo_2022 no eixo X, valor_global_brl no eixo Y e cor por regiao, para evidenciar distorções entre volume absoluto e equidade per capita.
+1. Ranking horizontal (Top 10 UFs) por Valor Global Absoluto (total_convenios_brl).
+2. Ranking horizontal (Top 10 UFs) por Valor Per Capita (calcule SUM(total_convenios_brl) / MAX(populacao_uf_censo_2022)).
+Adicione um gráfico de dispersão (Scatter Plot) comparando populacao_uf_censo_2022 no eixo X, total_convenios_brl no eixo Y e cor por nome_regiao, para evidenciar distorções entre volume absoluto e equidade per capita.
 ```
 
 ### Prompt 3 — Gargalos de Execução & Erosão Inflacionária por Ministério
@@ -282,25 +282,25 @@ Usando a tabela gold.mart_gargalos_execucao_orgao, construa um painel de diagnó
 ### Prompt 4 — Convênios vs. Emendas Parlamentares por Função de Governo
 ```text
 Usando a tabela gold.mart_convenios_vs_emendas_funcao, crie uma visualização comparativa entre Convênios Federais e Emendas Parlamentares:
-1. Gráfico de barras agrupadas por funcao_governo (Top 10 por volume total) comparando Valor Alocado em Convênios vs. Valor Empenhado em Emendas.
-2. Gráfico de barras comparando Taxa de Execução de Convênios (%) vs. Taxa de Pagamento de Emendas (%) por regiao, incluindo filtro para tipo_escopo_geografico (permitindo isolar UFs vs. abrangência Nacional/Exterior).
+1. Gráfico de barras agrupadas por tema_funcao (Top 10 por volume total: total_global_convenios_brl + total_empenhado_emendas_brl) comparando Valor Alocado em Convênios (total_global_convenios_brl) vs. Valor Empenhado em Emendas (total_empenhado_emendas_brl).
+2. Gráfico de barras comparando Taxa de Execução de Convênios (SUM(total_liberado_convenios_brl) / NULLIF(SUM(total_global_convenios_brl), 0) * 100) vs. Taxa de Pagamento de Emendas (SUM(total_pago_emendas_brl) / NULLIF(SUM(total_empenhado_emendas_brl), 0) * 100) por nome_regiao, incluindo filtro para tipo_escopo_geografico (isolando UFs vs. Nacional/Exterior).
 ```
 
 ### Prompt 5 — Contexto Macroeconômico: IPCA Realizado vs. Expectativa Focus & Câmbio
 ```text
 Usando a tabela gold.dim_macro_mensal, crie um painel macroeconômico:
-1. Gráfico de linhas temporais por ano_mes comparando IPCA Mensal Realizado médio vs. Expectativa Mediana do Mercado (BCB Focus), destacando o desvio_ipca_vs_focus.
-2. Gráfico de linha da evolução do Dólar PTAX médio mensal.
-3. Gráfico de barras/pizza mostrando a cobertura estatística da coluna tipo_referencia_ipca (REGIONAL_UF vs. NACIONAL_FALLBACK) para transparência metodológica.
+1. Gráfico de linhas temporais por ano_mes comparando IPCA Mensal Realizado médio (ipca_mensal_pct) vs. Expectativa Mediana do Mercado (focus_ipca_mediana_pct), destacando o desvio_focus_ipca_pp.
+2. Gráfico de linha da evolução do Dólar PTAX médio mensal (ptax_media_mensal).
+3. Gráfico de barras/pizza mostrando a cobertura estatística da coluna origem_ipca (REGIONAL_UF vs. NACIONAL_FALLBACK vs. INDISPONIVEL para meses futuros de projeção Focus) para transparência metodológica.
 ```
 
 ### Prompt 6 — Painel de DataOps & Observabilidade (5 Pilares em 4 Tabelas `ops.*` — Diferencial na Banca!)
 ```text
 Usando as tabelas ops.pipeline_run_audit, ops.layer_step_metrics, ops.api_call_telemetry e ops.data_quality_history, crie uma aba técnica de Observabilidade do Pipeline contendo:
-1. KPIs (ops.pipeline_run_audit): Total de Execuções, Taxa de Sucesso (%), Conformidade de SLA (%), Duração Média (segundos) e Última Execução Bem-Sucedida.
-2. Gráfico de linhas temporais (ops.layer_step_metrics) mostrando volume processado por camada (Bronze/Silver/Gold), registros inseridos vs. atualizados no MERGE INTO e desvios de volume (volume_delta_pct).
-3. Gráfico de barras/linhas (ops.api_call_telemetry) mostrando latência média (ms), quantidade de retries, erros 429/5xx e eventos de stale_fallback por API (CGU, IBGE, BCB).
-4. Tabela de saúde de qualidade (ops.data_quality_history) listando a taxa de aprovação por gate_stage e eventuais regras com status FAILED ou WARNING nas últimas 15 execuções.
+1. KPIs (ops.pipeline_run_audit): Total de Execuções, Taxa de Sucesso (%), Conformidade de SLA (%) via sla_compliant, Duração Média (duration_seconds) e Última Execução Bem-Sucedida.
+2. Gráfico de linhas temporais (ops.layer_step_metrics) mostrando volume processado por camada (Bronze/Silver/Gold), registros inseridos vs. atualizados no MERGE INTO e variação de registros ((rows_out - rows_in) / NULLIF(rows_in, 0) * 100).
+3. Gráfico de barras/linhas (ops.api_call_telemetry) mostrando latência média (avg_latency_ms), quantidade de retries (retry_count), erros 429/5xx e eventos de is_stale_fallback por API (entity).
+4. Tabela de saúde de qualidade (ops.data_quality_history) listando a taxa de aprovação por gate_name e eventuais regras reprovadas (passed = FALSE, severity IN ('CRITICAL', 'ERROR')) nas últimas 15 execuções.
 ```
 
 ### Instruções Semânticas para o Databricks Genie Space (Opcional)

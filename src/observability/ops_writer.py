@@ -18,6 +18,13 @@ OPS_TABLES = frozenset(
 )
 
 
+def _has_inferable_value(value: Any) -> bool:
+    """Return False for None or empty containers that Spark Connect cannot type-infer."""
+    if value is None:
+        return False
+    return not (isinstance(value, list | dict | set | tuple) and len(value) == 0)
+
+
 def _normalize_rows(records: list[Any]) -> list[dict[str, Any]]:
     """Convert dataclass instances or mappings into plain dictionaries."""
     rows: list[dict[str, Any]] = []
@@ -28,8 +35,8 @@ def _normalize_rows(records: list[Any]) -> list[dict[str, Any]]:
             rows.append(dict(item))
         else:
             raise TypeError(f"Unsupported ops record type: {type(item).__name__}")
-    non_null_keys = {k for row in rows for k, v in row.items() if v is not None}
-    return [{k: v for k, v in row.items() if k in non_null_keys} for row in rows]
+    inferable_keys = {k for row in rows for k, v in row.items() if _has_inferable_value(v)}
+    return [{k: v for k, v in row.items() if k in inferable_keys} for row in rows]
 
 
 class OpsWriter:
