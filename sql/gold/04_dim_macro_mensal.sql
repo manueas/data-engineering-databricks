@@ -1,6 +1,6 @@
 WITH ufs_ativas AS (
     SELECT DISTINCT sigla_uf
-    FROM ${catalog}.${schema_silver}.ibge_localidades_pop
+    FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.ibge_localidades_pop')
     WHERE sigla_uf IS NOT NULL
     UNION
     SELECT 'BR' AS sigla_uf
@@ -12,18 +12,18 @@ WITH ufs_ativas AS (
     SELECT 'NI' AS sigla_uf
 ),
 meses AS (
-    SELECT DISTINCT ano_mes FROM ${catalog}.${schema_silver}.bcb_dolar_mensal
+    SELECT DISTINCT ano_mes FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.bcb_dolar_mensal')
     UNION
-    SELECT DISTINCT ano_mes FROM ${catalog}.${schema_silver}.ibge_ipca_regional
+    SELECT DISTINCT ano_mes FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.ibge_ipca_regional')
     UNION
-    SELECT DISTINCT data_referencia AS ano_mes FROM ${catalog}.${schema_silver}.bcb_focus_mensal
+    SELECT DISTINCT data_referencia AS ano_mes FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.bcb_focus_mensal')
 ),
 ipca_uf AS (
     SELECT
         ano_mes,
         sigla_uf,
         AVG(ipca_variacao_mensal_pct) AS ipca_uf_pct
-    FROM ${catalog}.${schema_silver}.ibge_ipca_regional
+    FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.ibge_ipca_regional')
     WHERE sigla_uf <> 'BR' AND sigla_uf <> 'RG'
     GROUP BY ano_mes, sigla_uf
 ),
@@ -31,7 +31,7 @@ ipca_nacional AS (
     SELECT
         ano_mes,
         AVG(ipca_variacao_mensal_pct) AS ipca_nacional_pct
-    FROM ${catalog}.${schema_silver}.ibge_ipca_regional
+    FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.ibge_ipca_regional')
     WHERE sigla_uf = 'BR'
     GROUP BY ano_mes
 ),
@@ -46,7 +46,7 @@ focus_latest AS (
             PARTITION BY data_referencia
             ORDER BY data_pesquisa DESC
         ) AS _rn
-    FROM ${catalog}.${schema_silver}.bcb_focus_mensal
+    FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.bcb_focus_mensal')
     WHERE indicador = 'IPCA'
 ),
 base_grid AS (
@@ -80,7 +80,7 @@ SELECT
     ) AS desvio_focus_ipca_pp,
     CURRENT_TIMESTAMP() AS _gold_updated_at
 FROM base_grid g
-LEFT JOIN ${catalog}.${schema_silver}.bcb_dolar_mensal d
+LEFT JOIN IDENTIFIER(:catalog || '.' || :schema_silver || '.bcb_dolar_mensal') d
     ON g.ano_mes = d.ano_mes
 LEFT JOIN ipca_uf iu
     ON g.ano_mes = iu.ano_mes

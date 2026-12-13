@@ -17,7 +17,7 @@
     {
       "environment_key": "serverless_default",
       "spec": {
-        "client": "2",
+        "client": "4",
         "dependencies": [
           "requests>=2.31.0,<3.0.0"
         ]
@@ -101,7 +101,7 @@
         "notebook_path": "notebooks/99_gate_validator",
         "source": "GIT",
         "base_parameters": {
-          "gate_name": "gate_01_landing"
+          "gate_name": "post_landing"
         }
       },
       "max_retries": 0,
@@ -137,7 +137,7 @@
         "notebook_path": "notebooks/99_gate_validator",
         "source": "GIT",
         "base_parameters": {
-          "gate_name": "gate_02_bronze"
+          "gate_name": "post_bronze"
         }
       },
       "max_retries": 0,
@@ -173,7 +173,7 @@
         "notebook_path": "notebooks/99_gate_validator",
         "source": "GIT",
         "base_parameters": {
-          "gate_name": "gate_03_silver"
+          "gate_name": "post_silver"
         }
       },
       "max_retries": 0,

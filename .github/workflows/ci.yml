@@ -67,10 +67,15 @@ jobs:
           }
           for sql_path in sorted(pathlib.Path(".").glob("sql/**/*.sql")):
               content = sql_path.read_text(encoding="utf-8")
-              found = set(re.findall(r"\$\{([a-zA-Z0-9_]+)\}", content))
+              legacy = sorted(set(re.findall(r"\$\{([a-zA-Z0-9_]+)\}", content)))
+              if legacy:
+                  errors.append(f"Deprecated ${{param}} syntax in {sql_path}: {legacy}")
+                  continue
+              stripped = re.sub(r"'[^']*'", "", content)
+              found = set(re.findall(r"(?<![:\w]):([a-zA-Z_][a-zA-Z0-9_]*)", stripped))
               unknown = found - allowed_placeholders
               if unknown:
-                  errors.append(f"Unknown SQL placeholders in {sql_path}: {sorted(unknown)}")
+                  errors.append(f"Unknown SQL parameter markers in {sql_path}: {sorted(unknown)}")
               else:
                   print(f"OK SQL: {sql_path}")
 

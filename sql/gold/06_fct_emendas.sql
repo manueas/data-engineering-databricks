@@ -4,7 +4,7 @@ WITH macro_anual AS (
         sigla_uf,
         CAST(AVG(ptax_media_mensal) AS DECIMAL(18, 4)) AS ptax_media_anual,
         CAST(AVG(ipca_mensal_pct) AS DECIMAL(10, 4)) AS ipca_medio_anual_pct
-    FROM ${catalog}.${schema_gold_staging}.dim_macro_mensal
+    FROM IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.dim_macro_mensal')
     GROUP BY SUBSTR(ano_mes, 1, 4), sigla_uf
 ),
 enriched AS (
@@ -46,8 +46,8 @@ enriched AS (
             ELSE CAST(NULL AS DECIMAL(18, 2))
         END AS valor_pago_usd_medio_ano,
         ma.ipca_medio_anual_pct
-    FROM ${catalog}.${schema_silver}.emendas e
-    LEFT JOIN ${catalog}.${schema_gold_staging}.dim_geografia g
+    FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.emendas') e
+    LEFT JOIN IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.dim_geografia') g
         ON e.sigla_uf = g.sigla_uf
         AND g.tipo_entidade_geografica IN ('UF_AGREGADA', 'ESPECIAL')
     LEFT JOIN macro_anual ma

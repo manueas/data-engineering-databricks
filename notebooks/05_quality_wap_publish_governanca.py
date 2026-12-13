@@ -32,7 +32,7 @@ logger = get_logger("notebook.05_quality_wap_publish_governanca", run_id=setting
 
 # 1) WAP Audit on gold_staging (blocks promotion on CRITICAL failure)
 gate_runner = GateRunner(spark, settings, ops_writer=ops_writer)
-wap_report = gate_runner.run_gate("gate_04_gold_wap", fail_fast=True)
+wap_reports = gate_runner.run_gate("gold_wap", fail_fast=True)
 
 # 2) Promote gold_staging -> gold
 manager = DeltaManager(spark, settings)
@@ -53,7 +53,7 @@ if history_sample:
     manager.read_version_as_of(settings.fqn(settings.schema_gold, "fct_convenios"), 0).count()
 
 ops_writer.write_layer_step_metrics([m.to_dict() for m in obs.steps])
-set_task_value(dbutils, "wap_passed", wap_report.passed)
+set_task_value(dbutils, "wap_passed", all(r.passed for r in wap_reports))
 set_task_value(dbutils, "gold_comments_applied", comments_applied)
 set_task_value(dbutils, "gold_versions", gold_versions)
 logger.info("Gold WAP publish and governance completed", extra={"comments": comments_applied})

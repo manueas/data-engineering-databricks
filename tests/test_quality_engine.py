@@ -172,6 +172,8 @@ def test_gate_runner_landing_and_table_gates(tmp_path: Path) -> None:
         )
     )
     engine = DataQualityEngine(spark, settings)
+    default_runner = GateRunner(spark, settings, quality_engine=engine)
+    assert default_runner._landing_root == Path(settings.landing_base_path())
     runner = GateRunner(spark, settings, quality_engine=engine, landing_root=landing_dir)
 
     landing_reports = runner.run_gate("post_landing", entities=["bcb_ptax"])

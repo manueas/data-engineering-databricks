@@ -49,7 +49,7 @@ WITH base AS (
         _extraction_date,
         _ingested_at_utc,
         _run_id
-    FROM ${catalog}.${schema_bronze}.transparencia_convenios
+    FROM IDENTIFIER(:catalog || '.' || :schema_bronze || '.transparencia_convenios')
     WHERE COALESCE(id, dimConvenio.id) IS NOT NULL
 ),
 normalized AS (

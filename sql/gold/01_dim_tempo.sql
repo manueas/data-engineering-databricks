@@ -8,7 +8,7 @@ WITH bounds AS (
             COALESCE(MAX(data_fim_vigencia), ADD_MONTHS(CURRENT_DATE(), 24)),
             ADD_MONTHS(CURRENT_DATE(), 24)
         ) AS max_date
-    FROM ${catalog}.${schema_silver}.convenios
+    FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.convenios')
 ),
 calendar AS (
     SELECT EXPLODE(SEQUENCE(min_date, max_date, INTERVAL 1 DAY)) AS data_calendario

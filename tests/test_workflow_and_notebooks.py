@@ -56,7 +56,11 @@ def test_workflow_json_defines_11_serverless_tasks_and_schedule() -> None:
         "timezone_id": "America/Sao_Paulo",
         "pause_status": "UNPAUSED",
     }
-    assert any(env["environment_key"] == "serverless_default" for env in job["environments"])
+    serverless_envs = [
+        e for e in job["environments"] if e["environment_key"] == "serverless_default"
+    ]
+    assert len(serverless_envs) == 1
+    assert serverless_envs[0]["spec"]["client"] == "4"
 
     param_defaults = {p["name"]: p["default"] for p in job["parameters"]}
     assert param_defaults["catalog"] == "gov_br_lakehouse"

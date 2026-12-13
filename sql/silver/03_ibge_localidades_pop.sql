@@ -12,7 +12,7 @@ WITH municipios_dedup AS (
             PARTITION BY CAST(id AS STRING)
             ORDER BY _ingested_at_utc DESC, _extraction_date DESC
         ) AS _rn
-    FROM ${catalog}.${schema_bronze}.ibge_municipios
+    FROM IDENTIFIER(:catalog || '.' || :schema_bronze || '.ibge_municipios')
     WHERE id IS NOT NULL
 ),
 pop_uf_exploded AS (
@@ -23,7 +23,7 @@ pop_uf_exploded AS (
             PARTITION BY CAST(s.localidade.id AS STRING)
             ORDER BY p._ingested_at_utc DESC, p._extraction_date DESC
         ) AS _rn
-    FROM ${catalog}.${schema_bronze}.ibge_populacao p
+    FROM IDENTIFIER(:catalog || '.' || :schema_bronze || '.ibge_populacao') p
     LATERAL VIEW EXPLODE(p.resultados) r_exp AS r
     LATERAL VIEW EXPLODE(r.series) s_exp AS s
     LATERAL VIEW EXPLODE(FROM_JSON(TO_JSON(s.serie), 'MAP<STRING,STRING>')) v_exp AS k, v

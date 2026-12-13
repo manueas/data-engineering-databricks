@@ -36,7 +36,9 @@ def test_all_nine_gold_sqls_render_cleanly() -> None:
 
     for spec in GOLD_TABLE_SPECS:
         rendered = runner.load_and_render(spec.sql_file)
-        assert "${" not in rendered, f"Unresolved placeholder in {spec.sql_file}"
+        assert "${" not in rendered, f"Legacy placeholder in {spec.sql_file}"
+        assert ":catalog" not in rendered, f"Unresolved :catalog in {spec.sql_file}"
+        assert ":schema_" not in rendered, f"Unresolved :schema_* in {spec.sql_file}"
         assert re.search(r"\bSELECT\b", rendered, re.IGNORECASE)
 
 

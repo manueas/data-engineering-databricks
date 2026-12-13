@@ -27,7 +27,7 @@ class GateRunner:
         self._spark = spark
         self._settings = settings
         self._engine = quality_engine or DataQualityEngine(spark, settings, ops_writer=ops_writer)
-        self._landing_root = landing_root or Path(settings.landing_volume_path)
+        self._landing_root = landing_root or Path(settings.landing_base_path())
 
     def run_gate(
         self,

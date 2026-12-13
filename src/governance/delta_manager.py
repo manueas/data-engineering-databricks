@@ -83,7 +83,12 @@ class DeltaManager:
             }
         )
         safe_payload = payload.replace("'", "''")
-        self._spark.sql(f"SET spark.databricks.delta.commitInfo.userMetadata = '{safe_payload}'")
+        try:
+            self._spark.sql(
+                f"SET spark.databricks.delta.commitInfo.userMetadata = '{safe_payload}'"
+            )
+        except Exception:
+            self._logger.debug("Skipping SET userMetadata (restricted on Databricks Serverless)")
 
     def build_gold_staging(
         self,

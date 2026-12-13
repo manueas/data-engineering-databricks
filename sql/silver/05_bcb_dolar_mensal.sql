@@ -13,7 +13,7 @@ WITH daily_dedup AS (
             PARTITION BY TRIM(CAST(data AS STRING))
             ORDER BY _ingested_at_utc DESC, _extraction_date DESC
         ) AS _rn
-    FROM ${catalog}.${schema_bronze}.bcb_ptax
+    FROM IDENTIFIER(:catalog || '.' || :schema_bronze || '.bcb_ptax')
     WHERE data IS NOT NULL
 ),
 monthly AS (

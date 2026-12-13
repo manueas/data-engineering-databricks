@@ -17,7 +17,7 @@ WITH base AS (
         _extraction_date,
         _ingested_at_utc,
         _run_id
-    FROM ${catalog}.${schema_bronze}.bcb_focus
+    FROM IDENTIFIER(:catalog || '.' || :schema_bronze || '.bcb_focus')
     WHERE UPPER(TRIM(CAST(Indicador AS STRING))) = 'IPCA'
       AND Data IS NOT NULL
       AND DataReferencia IS NOT NULL

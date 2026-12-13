@@ -12,7 +12,12 @@ from src.observability.telemetry import ObservabilityContext
 
 
 def get_dbutils(spark: Any = None) -> Any:
-    """Resolve Databricks dbutils from globals or SparkSession when available."""
+    """Resolve Databricks dbutils via Spark Connect runtime or DBUtils fallback."""
+    with contextlib.suppress(Exception):
+        from databricks.sdk.runtime import dbutils as sdk_dbutils  # type: ignore[import-not-found]
+
+        if sdk_dbutils is not None:
+            return sdk_dbutils
     with contextlib.suppress(Exception):
         from pyspark.dbutils import DBUtils  # type: ignore[import-not-found]
 

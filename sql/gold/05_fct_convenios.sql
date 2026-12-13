@@ -5,7 +5,7 @@ WITH macro_ref AS (
         sigla_uf,
         ptax_media_mensal,
         ipca_mensal_pct
-    FROM ${catalog}.${schema_gold_staging}.dim_macro_mensal
+    FROM IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.dim_macro_mensal')
 ),
 enriched AS (
     SELECT
@@ -65,14 +65,14 @@ enriched AS (
                 THEN TRUE
             ELSE FALSE
         END AS alerta_execucao_parada
-    FROM ${catalog}.${schema_silver}.convenios c
-    LEFT JOIN ${catalog}.${schema_gold_staging}.dim_geografia gm
+    FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.convenios') c
+    LEFT JOIN IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.dim_geografia') gm
         ON c.codigo_municipio_ibge = gm.codigo_municipio_ibge
         AND gm.tipo_entidade_geografica = 'MUNICIPIO'
-    LEFT JOIN ${catalog}.${schema_gold_staging}.dim_geografia guf
+    LEFT JOIN IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.dim_geografia') guf
         ON c.sigla_uf = guf.sigla_uf
         AND guf.tipo_entidade_geografica IN ('UF_AGREGADA', 'ESPECIAL')
-    LEFT JOIN ${catalog}.${schema_gold_staging}.dim_orgao o
+    LEFT JOIN IDENTIFIER(:catalog || '.' || :schema_gold_staging || '.dim_orgao') o
         ON c.codigo_orgao = o.codigo_orgao
     LEFT JOIN macro_ref m
         ON c.ano_mes = m.ano_mes

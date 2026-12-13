@@ -70,3 +70,13 @@ Registro contínuo de descobertas técnicas, particularidades de APIs reais, com
 - **Armadilha CLI:** `databricks catalogs create gov_br_lakehouse` falha quando *Default Storage* está ativo sem `--storage-root` explícito.
 - **Solução & Portabilidade:** Executar `CREATE CATALOG IF NOT EXISTS gov_br_lakehouse` via SQL (SQL Warehouse / Notebook / Statement Execution API) utiliza automaticamente o *Default Storage* do Free Edition e cria o catálogo gerenciado com sucesso. Além disso, `PipelineSettings` recebeu suporte a `schema_prefix` (widget/override) como fallback portável caso o projeto seja executado dentro de um catálogo compartilhado.
 - **Impacto nos docs:** `ADR-001` em `docs/DECISIONS.md` e `T6.1`/`T6.2`/`T6.3` em `docs/PLANO_EXECUCAO_EPICOS_TASKS.md` atualizados.
+
+---
+
+## 2026-12-13 — Modernização Databricks Serverless (Environment v4, Spark Connect & `:param` SQL)
+- **SQL Parameter Markers (`:param` + `IDENTIFIER(...)`):** O Databricks SQL Editor deprecia `${param}` em favor de `:param`. Como `:param` vincula valores literais (não identificadores de tabela/schema), todos os 15 templates SQL e o `SQLRunner` foram migrados para `IDENTIFIER(:catalog || '.' || :schema_* || '.<table>')`, e o CI passou a bloquear `${...}` legado.
+- **Restrições Serverless / Spark Connect:**
+  1. `SET spark.databricks.delta.commitInfo.userMetadata` é bloqueado no Serverless (`DeltaManager` agora trata defensivamente sem quebrar o CTAS, mantendo correlação por `run_id` + `delta_version` em `ops.layer_step_metrics`).
+  2. `pyspark.dbutils.DBUtils(spark)` falha em Spark Connect; `notebooks/_common.py` prioriza `from databricks.sdk.runtime import dbutils`.
+  3. `workflows/gov_br_lakehouse_job.json` atualizado para `environments[].spec.client = "4"` (Python 3.12.3 + Databricks Connect 17.3.2) e nomes de gate exatos (`post_landing`, `post_bronze`, `post_silver`).
+  4. `GateRunner` corrigido de `settings.landing_volume_path` (inexistente) para `settings.landing_base_path()`.

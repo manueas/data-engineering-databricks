@@ -22,21 +22,24 @@ from src.quality.gate_runner import GateRunner  # noqa: E402
 
 spark = get_spark()
 dbutils = globals().get("dbutils") or get_dbutils(spark)
-register_common_widgets(dbutils, extra={"gate_name": "gate_01_landing"})
+register_common_widgets(dbutils, extra={"gate_name": "post_landing"})
 settings, obs, ops_writer = build_runtime_context(_REPO_ROOT, dbutils=dbutils, spark=spark)
 logger = get_logger("notebook.99_gate_validator", run_id=settings.run_id)
 
-gate_name = dbutils.widgets.get("gate_name").strip() if dbutils is not None else "gate_01_landing"
+gate_name = dbutils.widgets.get("gate_name").strip() if dbutils is not None else "post_landing"
 
 # COMMAND ----------
 
 runner = GateRunner(spark, settings, ops_writer=ops_writer)
-entities = list(settings.entities) if gate_name in {"gate_01_landing", "gate_02_bronze"} else None
-report = runner.run_gate(gate_name, entities=entities, fail_fast=True)
+entities = list(settings.entities) if gate_name in {"post_landing", "post_bronze"} else None
+reports = runner.run_gate(gate_name, entities=entities, fail_fast=True)
 
-set_task_value(dbutils, f"{gate_name}_passed", report.passed)
-set_task_value(dbutils, f"{gate_name}_checks", len(report.results))
+all_passed = all(r.passed for r in reports)
+total_checks = sum(r.total_rules for r in reports)
+critical_failures = sum(r.failed_errors for r in reports)
+set_task_value(dbutils, f"{gate_name}_passed", all_passed)
+set_task_value(dbutils, f"{gate_name}_checks", total_checks)
 logger.info(
     f"Gate {gate_name} passed",
-    extra={"checks": len(report.results), "critical_failures": report.critical_failures},
+    extra={"checks": total_checks, "critical_failures": critical_failures},
 )

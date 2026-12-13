@@ -10,7 +10,7 @@ WITH municipios AS (
         nome_regiao,
         populacao_uf_censo_2022,
         'MUNICIPIO' AS tipo_entidade_geografica
-    FROM ${catalog}.${schema_silver}.ibge_localidades_pop
+    FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.ibge_localidades_pop')
 ),
 ufs_agregadas AS (
     SELECT DISTINCT
@@ -24,7 +24,7 @@ ufs_agregadas AS (
         nome_regiao,
         populacao_uf_censo_2022,
         'UF_AGREGADA' AS tipo_entidade_geografica
-    FROM ${catalog}.${schema_silver}.ibge_localidades_pop
+    FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.ibge_localidades_pop')
     WHERE sigla_uf IS NOT NULL
 ),
 membros_especiais AS (

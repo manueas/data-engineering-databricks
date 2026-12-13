@@ -8,7 +8,7 @@ WITH exploded AS (
         b._extraction_date,
         b._ingested_at_utc,
         b._run_id
-    FROM ${catalog}.${schema_bronze}.ibge_ipca b
+    FROM IDENTIFIER(:catalog || '.' || :schema_bronze || '.ibge_ipca') b
     LATERAL VIEW EXPLODE(b.resultados) r_exp AS r
     LATERAL VIEW EXPLODE(r.series) s_exp AS s
     LATERAL VIEW EXPLODE(FROM_JSON(TO_JSON(s.serie), 'MAP<STRING,STRING>')) m_exp AS period_key, ipca_val
