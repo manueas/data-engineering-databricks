@@ -13,6 +13,7 @@
       "timeout_seconds": [10, 30],
       "max_retries": 3,
       "max_pages": 1,
+      "refresh_cadence_days": 30,
       "allow_stale_fallback": true,
       "allow_404_empty": false,
       "expected_root_type": "list"
@@ -30,6 +31,7 @@
       "timeout_seconds": [10, 30],
       "max_retries": 3,
       "max_pages": 1,
+      "refresh_cadence_days": 90,
       "allow_stale_fallback": true,
       "allow_404_empty": false,
       "expected_root_type": "list"

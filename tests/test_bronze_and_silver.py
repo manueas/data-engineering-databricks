@@ -176,6 +176,34 @@ def test_bronze_ingestor_full_mode_and_error_wrapping() -> None:
         ingestor.ingest_entity("bcb_ptax")
 
 
+def test_bronze_ingestor_skips_when_landing_skipped_by_cadence(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fresh_part = tmp_path / "ibge_municipios" / "ano=2026" / "mes=01" / "dia=05"
+    fresh_part.mkdir(parents=True, exist_ok=True)
+    (fresh_part / "data.json").write_text('[{"id": 1}]', encoding="utf-8")
+    (fresh_part / "_manifest.json").write_text(
+        json.dumps({"extraction_date": "2026-01-05", "record_count": 5570}),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(PipelineSettings, "landing_base_path", lambda self: str(tmp_path))
+    settings = _make_settings(load_mode="incremental", end_date="10/01/2026")
+
+    spark = MagicMock()
+    spark.catalog.tableExists.return_value = True
+    spark.sql.return_value.collect.return_value = [{"version": 7}]
+
+    ingestor = BronzeIngestor(spark, settings, spark_functions=_FakeFunctions())
+    result = ingestor.ingest_entity("ibge_municipios", extraction_date=date(2026, 1, 10))
+
+    assert result.rows_in == 0
+    assert result.rows_out == 0
+    assert result.rows_quarantined == 0
+    assert result.delta_version == 7
+    assert spark.read.option.call_count == 0
+
+
 def test_sql_runner_rendering_splitting_and_guards(tmp_path: Path) -> None:
     settings = _make_settings()
     sql_file = tmp_path / "sample.sql"

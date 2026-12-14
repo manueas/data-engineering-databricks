@@ -188,6 +188,35 @@
 - **Alternativas Consideradas:** (1) Manter `D-30` e aumentar o SLA para `2700s` — mascararia o truncamento silencioso de `convenios`; (2) Paralelizar Bronze/Silver por ano em múltiplos jobs — causaria conflitos concorrentes de `MERGE INTO` no Delta Lake.
 - **Consequências:** Redução drástica da duração diária (recuperando SLA `< 900s`), zero truncamento em `convenios` e cobertura histórica contínua desde `2019-01` (e suporte técnico a `2010+` para Macro).
 
+#### Matriz Decisória de Janelas por Entidade (Fórmula de Lookback)
+
+$$\text{Janela de Lookback} \ge \text{Cadência de Publicação da Fonte} + \text{Latência de Chegada (Late-Arriving)} + \text{Margem de Retificação}$$
+
+| Entidade | Domínio | Frequência Real na Fonte | Latência / Retificação | Janela Diária Adotada | Justificativa Técnica |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`convenios`** | CGU | Diária (dias úteis) | 2–5 dias úteis + retificações de `valorLiberado` | **`D-7..D-1`** | Cobre 5 dias úteis + fim de semana + atrasos do SIAFI sem atingir o teto de 500 páginas da API. |
+| **`emendas`** | CGU | Contínua (ano fiscal) | Empenhos, liquidações, pagamentos e *Restos a Pagar* | **Ano corrente (`YYYY`)** | API filtra por `ano`, não por dia; o ano corrente é re-varrido e deduplicado via `MERGE` + `_record_hash`. |
+| **`bcb_ptax`** | BCB | Diária (dias úteis) | Sem cotação em finais de semana/feriados | **`D-7..D-1`** | Garante cobertura sobre feriados prolongados e fechamento de mês sem lacunas. |
+| **`bcb_focus`** | BCB | **Semanal** (segundas) | Republicações ou feriados às segundas | **`D-14..D-1`** (`$filter`) | Garante sempre 2 boletins completos na janela; filtro OData reduz de 50k para ~1k linhas/dia. |
+| **`ibge_ipca`** | IBGE | **Mensal** (~dia 10) | Publica `M-1` no dia ~10 de `M`; raras revisões `M-2` | **`M-2..M`** | No início do mês ainda não há dado de `M`; `M-2..M` captura automaticamente quando `M-1` é divulgado. |
+| **`ibge_municipios`** | IBGE | **Baixíssima** (~1x/ano) | Criação/alteração rara de municípios | **TTL 30 dias** (`ADR-017`) | 5.570 municípios praticamente estáticos; *Cadence Guard* evita HTTP redundante. |
+| **`ibge_populacao`** | IBGE | **Decenal / Anual** | Censo 2022 (tabela `4714`) estático no curto prazo | **TTL 90 dias** (`ADR-017`) | Imutável entre censos; forçado apenas em `load_mode=full`. |
+
+---
+
+### ADR-017: CDC em 2 Níveis (`Hash-Diff` + `Delta CDF`), Trade-off `SCD1` vs. `SCD2` & Cadência de Reference Data (`E10`)
+- **Status:** Aceito (`2026-12-14`)
+- **Contexto:** APIs públicas REST (CGU, BCB, IBGE) não oferecem log transacional (WAL/Binlog/Debezium), webhooks ou cursor confiável de `updated_at`. Ao mesmo tempo, re-extrair dimensões quase estáticas (`ibge_municipios`, `ibge_populacao`) todos os dias desperdiça chamadas HTTP e cria arquivos redundantes no UC Volume.
+- **Decisão:**
+  1. **CDC em 2 Níveis:**
+     - **Nível 1 (Borda Externa — State-Based / Hash-Diff CDC):** Janelas deslizantes (`D-7`, `D-14`, `M-2`) capturam *late-arriving facts* e retificações na origem; na Silver, `MERGE INTO` compara `_record_hash` (SHA-256) e atualiza **apenas** registros modificados (`WHEN MATCHED AND target._record_hash <> source._record_hash THEN UPDATE`), evitando *write amplification*.
+     - **Nível 2 (Lakehouse Interno — Delta Change Data Feed Nativo):** Todas as tabelas Silver têm `delta.enableChangeDataFeed = true` e retenção de **30 dias**, permitindo auditar `insert`, `update_preimage`, `update_postimage` e `delete` via `table_changes()`.
+  2. **SCD Type 1 + Delta CDF vs. SCD Type 2 Explícito:** Adotamos **SCD Type 1** na Silver/Gold para que o analista fiscal consulte sempre o estado oficial vigente sem risco de duplicar valores financeiros em joins temporais, delegando a trilha de auditoria histórica recente (30d) ao **Delta CDF + Time Travel**.
+  3. **Limitação Declarada (Hard Deletes):** APIs REST consultadas por janela deslizante não emitem *tombstones* de exclusão física; cancelamentos fiscais são *soft-updates* em `situacao` (capturados pelo `_record_hash`). Eventuais exclusões físicas são reconciliadas apenas em execuções `load_mode=full`.
+  4. **Cadence Guard (`refresh_cadence_days`):** Entidades de baixa frequência declaram `refresh_cadence_days` em `config/apis/*.json` (`ibge_municipios: 30`, `ibge_populacao: 90`). Em `load_mode=incremental`, `BaseExtractor` verifica o último `_manifest.json` válido e pula a chamada HTTP (`skipped_by_cadence=True`) se a idade for `< refresh_cadence_days`; `BronzeIngestor` também pula a partição quando ausente e a tabela Bronze já existe. `load_mode=full` ignora o TTL.
+- **Alternativas Consideradas:** (1) Implementar SCD Type 2 em todas as tabelas Silver — aumentaria complexidade de joins na Gold sem necessidade de BI; (2) Manter snapshot diário eterno para Censo 2022 — I/O desnecessário no Volume.
+- **Consequências:** Zero *write amplification* na Silver, trilha completa de mudanças via `table_changes()`, e eliminação de tráfego HTTP redundante para *Reference Data* mantendo `load_mode=full` como escape hatch.
+
 ---
 ---
 
@@ -239,6 +268,12 @@ Use esta seção como roteiro de estudo para defender cada escolha com postura d
 
 ### 14. *"Como você garante que uma alteração de código ou um vazamento de chave não quebre o pipeline agendado no Databricks?"*
 > **Resposta:** Aplicamos **Shift-Left Security + CI/CD Autônomo**. Localmente, `.pre-commit-config.yaml` bloqueia segredos (`gitleaks`), JSONs inválidos, arquivos > 1 MB e erros de lint (`ruff`) antes do commit. No GitHub Actions, todo PR passa por 3 jobs obrigatórios (`ci.yml`): validação de contratos JSON/SQL + Ruff, análise de segurança (`gitleaks` + `bandit` SAST + `pip-audit` SCA) e `pytest` exigindo **cobertura >= 80%** em `src/`. Somente após merge na `main` protegida, o `cd-databricks.yml` sincroniza automaticamente o Git Folder no Databricks via CLI com credenciais isoladas em GitHub Secrets.
+
+### 15. *"Por que vocês usam janelas de lookback diferentes por fonte (`D-7`, `D-14`, `M-2`) em vez de `D-1` fixo? Como lidam com dados de baixa frequência como Censo e Municípios?"*
+> **Resposta:** Porque a janela de extração deve refletir a **volatilidade e latência da fonte**, não a cadência do agendador (`Lookback >= Cadência + Late-Arriving + Retificação`). `D-1` puro perderia convênios lançados com 2–5 dias úteis de atraso no SIAFI, boletins semanais do Focus (segundas-feiras) e o IPCA mensal publicado por volta do dia 10. Já para dados quase estáticos (`ibge_municipios` e Censo 2022 `ibge_populacao`), aplicamos **Cadence Guard (TTL)** via `refresh_cadence_days` (`30d` e `90d`) em `config/apis/ibge.json`: no modo incremental o pipeline pula chamadas HTTP e mantém Bronze/Silver intactas, enquanto `load_mode=full` força atualização quando necessário.
+
+### 16. *"Como funciona o CDC nesse projeto se as APIs governamentais não têm log transacional? Por que SCD Type 1 + Delta CDF em vez de SCD Type 2?"*
+> **Resposta:** Aplicamos **CDC em 2 níveis**. Na borda externa (sem WAL/Binlog), fazemos *State-Based / Hash-Diff CDC*: a janela deslizante re-extrai registros recentes e o `MERGE INTO` na Silver compara `_record_hash` (SHA-256), escrevendo apenas o que mudou. Internamente, todas as tabelas Silver têm **Delta Change Data Feed (`enableChangeDataFeed = true`)** com retenção de 30 dias, permitindo consumir `insert`/`update_preimage`/`update_postimage` via `table_changes()`. Optamos por **SCD Type 1 + Delta CDF** porque o BI fiscal precisa do saldo oficial vigente sem risco de duplicidade em joins temporais, preservando a auditoria recente de alterações via CDF/Time Travel.
 
 ---
 ---

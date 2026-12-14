@@ -202,8 +202,8 @@ def test_ibge_and_bcb_ptax_requests_and_stale_fallback(
     http_client.preflight_check.return_value = True
     http_client.get_json.return_value = [{"id": 3550308, "nome": "São Paulo"}]
 
-    # First run writes a valid snapshot on an earlier partition (2025-01-14)
-    prior_settings = _make_settings(monkeypatch, start="01/01/2025", end="14/01/2025")
+    # First run writes a valid snapshot on an earlier partition (2024-12-01, beyond 30d TTL)
+    prior_settings = _make_settings(monkeypatch, start="01/11/2024", end="01/12/2024")
     muni_prior = IBGEMunicipiosExtractor(
         prior_settings.api_configs["ibge_municipios"],
         prior_settings,
@@ -246,3 +246,59 @@ def test_ibge_and_bcb_ptax_requests_and_stale_fallback(
     assert any("/agregados/2938/" in u and "201001" in u for u in hist_urls)
     assert any("/agregados/1419/" in u and "201901" in u for u in hist_urls)
     assert any("/agregados/7060/" in u and "202001" in u for u in hist_urls)
+
+
+def test_cadence_guard_skips_fresh_and_runs_expired_or_full(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fresh_part = tmp_path / "ibge_municipios" / "ano=2025" / "mes=02" / "dia=10"
+    fresh_part.mkdir(parents=True, exist_ok=True)
+    (fresh_part / "data.json").write_text('[{"id": 1}]', encoding="utf-8")
+    (fresh_part / "_manifest.json").write_text(
+        json.dumps({"extraction_date": "2025-02-10", "record_count": 5570}),
+        encoding="utf-8",
+    )
+
+    client = MagicMock(spec=ResilientHTTPClient)
+    client.preflight_check.return_value = True
+    client.get_json.return_value = [{"id": 1, "nome": "Brasília"}]
+
+    # 1. Incremental within TTL (5 days < 30) -> skip HTTP
+    s_fresh = _make_settings(monkeypatch, start="08/02/2025", end="15/02/2025")
+    ext_fresh = IBGEMunicipiosExtractor(s_fresh.api_configs["ibge_municipios"], s_fresh, client)
+    res_fresh = ext_fresh.run(tmp_path)
+    assert res_fresh.skipped_by_cadence is True
+    assert res_fresh.record_count == 0
+    assert client.preflight_check.call_count == 0
+    assert client.get_json.call_count == 0
+
+    # 2. Incremental expired TTL (33 days >= 30) -> fetch HTTP
+    s_expired = _make_settings(monkeypatch, start="08/03/2025", end="15/03/2025")
+    ext_expired = IBGEMunicipiosExtractor(
+        s_expired.api_configs["ibge_municipios"], s_expired, client
+    )
+    res_expired = ext_expired.run(tmp_path)
+    assert res_expired.skipped_by_cadence is False
+    assert res_expired.record_count == 1
+    assert client.get_json.call_count == 1
+
+    # 3. Full mode ignores TTL even when fresh manifest exists -> fetch HTTP
+    client.get_json.reset_mock()
+    monkeypatch.setenv("TRANSPARENCIA_API_KEY", "dummy-cgu-key")
+    s_full = PipelineSettings.from_runtime(
+        config_dir="config/apis",
+        overrides={
+            "catalog": "workspace",
+            "start_date": "08/02/2025",
+            "end_date": "15/02/2025",
+            "load_mode": "full",
+            "entities": "ibge_municipios",
+            "run_id": "test-run-e10-full",
+        },
+    )
+    clear_registered_secrets()
+    ext_full = IBGEMunicipiosExtractor(s_full.api_configs["ibge_municipios"], s_full, client)
+    res_full = ext_full.run(tmp_path)
+    assert res_full.skipped_by_cadence is False
+    assert res_full.record_count == 1
+    assert client.get_json.call_count == 1

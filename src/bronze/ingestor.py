@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 from src.config.settings import PipelineSettings, validate_sql_identifier
 from src.core.exceptions import StorageError
 from src.core.logger import get_logger
+from src.extractors.base import find_fresh_manifest
 from src.observability.telemetry import ObservabilityContext
 
 QUARANTINE_TABLE = "_quarantine_corrupt_records"
@@ -195,6 +197,18 @@ class BronzeIngestor:
             quarantine_fqn,
         )
 
+    def _should_skip_by_cadence(self, entity: str, ref_date: date, target_fqn: str) -> bool:
+        if self._settings.load_mode != "incremental":
+            return False
+        api_cfg = self._settings.api_configs.get(entity)
+        if api_cfg is None or api_cfg.refresh_cadence_days <= 0:
+            return False
+        if Path(self._source_path(entity, ref_date)).is_dir():
+            return False
+        entity_root = Path(self._settings.landing_base_path()) / entity
+        fresh_dir = find_fresh_manifest(entity_root, ref_date, api_cfg.refresh_cadence_days)
+        return fresh_dir is not None and bool(self._spark.catalog.tableExists(target_fqn))
+
     def _run_ingest(
         self,
         entity: str,
@@ -203,6 +217,27 @@ class BronzeIngestor:
         target_fqn: str,
         quarantine_fqn: str,
     ) -> BronzeIngestionResult:
+        if self._should_skip_by_cadence(entity, ref_date, target_fqn):
+            delta_version = extract_latest_delta_version(self._spark, target_fqn)
+            self._logger.info(
+                f"Skipping Bronze ingestion for {entity} (Landing skipped by cadence)",
+                extra={
+                    "entity": entity,
+                    "target_table": target_fqn,
+                    "delta_version": delta_version,
+                },
+            )
+            return BronzeIngestionResult(
+                entity=entity,
+                target_table=target_fqn,
+                quarantine_table=quarantine_fqn,
+                extraction_date=extraction_date_iso,
+                rows_in=0,
+                rows_out=0,
+                rows_quarantined=0,
+                delta_version=delta_version,
+            )
+
         f = self._f
         try:
             raw_df = self._read_landing_json(entity, ref_date)

@@ -249,3 +249,15 @@ sequenceDiagram
 | **Registro JSON corrompido na origem** | Bronze `_corrupt_record` + `gate_02_bronze` | Isolado em `bronze._quarantine_corrupt_records`; se taxa < 5% pipeline segue; >= 5% Gate 2 aborta | Consultar `bronze._quarantine_corrupt_records` filtrando por `_run_id`, corrigir contrato e reprocessar o dia (`replaceWhere`). |
 | **Regra de negócio com bug publicada ou anomalia na Gold** | Gate 4 WAP + `VolumeAnomalyDetector` + `ops.data_quality_history` | WAP bloqueia publicação se regra `CRITICAL` falhar (Gold anterior permanece intacta) | Se necessário rollback pós-publicação: executar `RESTORE TABLE <cat>.gold.<tabela> TO VERSION AS OF <N>` (RTO < 5 min). |
 | **Job falha no meio do DAG** | `07_ops_audit_summary` (`run_if="ALL_DONE"`) + Email/SQL Alert | `ops.pipeline_run_audit` registra `status='FAILED'` e `failed_task` | Usar **Repair & Rerun** do Databricks Workflow a partir da task falha (todas as etapas são idempotentes). |
+
+---
+
+## 9. Estratégia de Cadência, Lookback & CDC em 2 Níveis
+
+Para equilibrar **freshness**, **SLA (< 15 min)** e **zero write amplification** sobre APIs REST sem log transacional:
+
+- **Janelas de Lookback por Volatilidade (`ADR-016`):** `convenios` e `bcb_ptax` usam `D-7..D-1` (cobre fins de semana, feriados e atrasos SIAFI sem estourar 500 páginas); `bcb_focus` usa `D-14..D-1` com `$filter=Indicador eq 'IPCA'` (2 boletins semanais); `ibge_ipca` usa `M-2..M` (captura divulgação mensal por volta do dia 10); `emendas` varre o ano fiscal corrente (`YYYY`).
+- **Dados de Baixa Frequência (`refresh_cadence_days` — `ADR-017`):** `ibge_municipios` (TTL `30d`) e `ibge_populacao` (TTL `90d`) pulam chamadas HTTP e reescritas na Bronze em `load_mode=incremental` quando já há snapshot válido dentro do TTL; `load_mode=full` força atualização.
+- **CDC em 2 Níveis (`ADR-017`):**
+  1. **Borda Externa (Hash-Diff CDC):** `MERGE INTO` na Silver com `_record_hash` (SHA-256) atualiza apenas linhas modificadas.
+  2. **Lakehouse Interno (Delta CDF):** `delta.enableChangeDataFeed = true` (retenção 30d) em todas as tabelas Silver expõe `insert`, `update_preimage`, `update_postimage` e `delete` via `table_changes()`.
