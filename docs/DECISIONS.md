@@ -162,6 +162,7 @@
 - **Alternativas Consideradas:** (1) Confiar apenas em logs de stdout do notebook — impossível consultar tendências históricas ou montar gráficos de SLA/anomalia; (2) Integrar Datadog/Monte Carlo/Prometheus — inviável e desnecessário no Databricks Free Edition.
 - **Fundamentação:** *Fundamentals of Data Engineering* (DataOps & Observability) + *DAMA-DMBOK* (Operational Metadata & Data Quality Monitoring).
 - **Consequências:** Observabilidade end-to-end 100% consultável via SQL e AI/BI Dashboard, com escrita *fail-safe* (falha de telemetria nunca mascara o erro real do pipeline).
+- **Hardening de *Job Details* & Trade-offs (E08):** O Workflow `workflows/gov_br_lakehouse_job.json` declara explicitamente `tags` (FinOps/domínio/SLA), `health` (`RUN_DURATION_SECONDS > 900`), `email_notifications` + `notification_settings` (`no_alert_for_skipped_runs: true`, apenas no nível do Job para evitar fadiga de 11 e-mails) e `performance_target: "PERFORMANCE_OPTIMIZED"` (eliminando *drift* com a UI; trade-off: menor latência de *startup* Serverless em troca de maior consumo de DBU em contas pagas). O modo de edição permanece `EDITABLE` (vs. `UI_LOCKED`) para permitir contingência rápida, e o *Lakehouse Monitoring* nativo (`/api/data-quality/v1/monitors`) foi confirmado indisponível no Free Edition (`ListMonitorRequest` RPC não suportado), reforçando o uso do WAP + SQL Alerts v2.
 
 ---
 

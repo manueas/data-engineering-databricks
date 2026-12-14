@@ -1,6 +1,37 @@
 {
   "name": "gov-br-lakehouse-daily-pipeline",
   "description": "Gov-BR Financas Publicas & Macro Lakehouse (Serverless Medallion + WAP + Unity Catalog)",
+  "performance_target": "PERFORMANCE_OPTIMIZED",
+  "tags": {
+    "project": "gov-br-lakehouse",
+    "domain": "financas-publicas-macro",
+    "architecture": "medallion-wap",
+    "catalog": "gov_br_lakehouse",
+    "env": "prod",
+    "sla": "daily-06h-brt-15m"
+  },
+  "health": {
+    "rules": [
+      {
+        "metric": "RUN_DURATION_SECONDS",
+        "op": "GREATER_THAN",
+        "value": 900
+      }
+    ]
+  },
+  "email_notifications": {
+    "on_failure": [
+      "emanuelsous@gmail.com"
+    ],
+    "on_duration_warning_threshold_exceeded": [
+      "emanuelsous@gmail.com"
+    ],
+    "no_alert_for_skipped_runs": true
+  },
+  "notification_settings": {
+    "no_alert_for_skipped_runs": true,
+    "no_alert_for_canceled_runs": false
+  },
   "max_concurrent_runs": 1,
   "timeout_seconds": 7200,
   "schedule": {
