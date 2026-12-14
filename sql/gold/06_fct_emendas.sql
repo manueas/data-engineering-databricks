@@ -27,18 +27,18 @@ enriched AS (
         e.valor_resto_pago_brl,
         CASE
             WHEN e.valor_empenhado_brl > 0
-                THEN CAST((e.valor_liquidado_brl / e.valor_empenhado_brl) * 100 AS DECIMAL(10, 2))
-            ELSE CAST(0.00 AS DECIMAL(10, 2))
+                THEN TRY_CAST((e.valor_liquidado_brl / e.valor_empenhado_brl) * 100 AS DECIMAL(18, 2))
+            ELSE CAST(0.00 AS DECIMAL(18, 2))
         END AS pct_liquidacao_sobre_empenho,
         CASE
             WHEN e.valor_empenhado_brl > 0
-                THEN CAST((e.valor_pago_brl / e.valor_empenhado_brl) * 100 AS DECIMAL(10, 2))
-            ELSE CAST(0.00 AS DECIMAL(10, 2))
+                THEN TRY_CAST((e.valor_pago_brl / e.valor_empenhado_brl) * 100 AS DECIMAL(18, 2))
+            ELSE CAST(0.00 AS DECIMAL(18, 2))
         END AS pct_pagamento_sobre_empenho,
         CASE
             WHEN e.valor_resto_inscrito_brl > 0
-                THEN CAST((e.valor_resto_cancelado_brl / e.valor_resto_inscrito_brl) * 100 AS DECIMAL(10, 2))
-            ELSE CAST(0.00 AS DECIMAL(10, 2))
+                THEN TRY_CAST((e.valor_resto_cancelado_brl / e.valor_resto_inscrito_brl) * 100 AS DECIMAL(18, 2))
+            ELSE CAST(0.00 AS DECIMAL(18, 2))
         END AS taxa_cancelamento_restos_pct,
         CASE
             WHEN ma.ptax_media_anual IS NOT NULL AND ma.ptax_media_anual > 0
