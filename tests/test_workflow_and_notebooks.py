@@ -51,6 +51,33 @@ def test_workflow_json_defines_11_serverless_tasks_and_schedule() -> None:
     job = json.loads(workflow_path.read_text(encoding="utf-8"))
 
     assert job["max_concurrent_runs"] == 1
+    assert job["performance_target"] == "PERFORMANCE_OPTIMIZED"
+    assert job["tags"] == {
+        "project": "gov-br-lakehouse",
+        "domain": "financas-publicas-macro",
+        "architecture": "medallion-wap",
+        "catalog": "gov_br_lakehouse",
+        "env": "prod",
+        "sla": "daily-06h-brt-15m",
+    }
+    assert job["health"] == {
+        "rules": [
+            {
+                "metric": "RUN_DURATION_SECONDS",
+                "op": "GREATER_THAN",
+                "value": 900,
+            }
+        ]
+    }
+    assert job["email_notifications"] == {
+        "on_failure": ["emanuelsous@gmail.com"],
+        "on_duration_warning_threshold_exceeded": ["emanuelsous@gmail.com"],
+        "no_alert_for_skipped_runs": True,
+    }
+    assert job["notification_settings"] == {
+        "no_alert_for_skipped_runs": True,
+        "no_alert_for_canceled_runs": False,
+    }
     assert job["schedule"] == {
         "quartz_cron_expression": "0 0 6 * * ?",
         "timezone_id": "America/Sao_Paulo",
