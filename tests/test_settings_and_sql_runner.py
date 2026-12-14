@@ -100,9 +100,9 @@ def test_pipeline_settings_auto_window_and_widgets(monkeypatch: pytest.MonkeyPat
         dbutils=dbutils,
         reference_date=date(2026, 12, 12),
     )
-    assert settings.start_date == date(2026, 11, 12)
+    assert settings.start_date == date(2026, 12, 5)
     assert settings.end_date == date(2026, 12, 11)
-    assert settings.start_date_br == "12/11/2026"
+    assert settings.start_date_br == "05/12/2026"
     assert settings.end_date_br == "11/12/2026"
     assert settings.entities == ("convenios", "bcb_ptax")
     assert settings.fqn("silver", "convenios") == "workspace.silver.convenios"

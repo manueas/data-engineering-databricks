@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from src.extractors.base import BaseExtractor, ExtractionRequest
@@ -43,16 +43,35 @@ class BCBPTAXExtractor(BaseExtractor):
 
 
 class BCBFocusExtractor(BaseExtractor):
-    """Extract IPCA market expectations from BCB Olinda OData API ($top/$skip)."""
+    """Extract IPCA market expectations from BCB Olinda OData API ($filter + $top/$skip)."""
 
     def build_requests(self) -> list[ExtractionRequest]:
-        return [
-            ExtractionRequest(
-                url=self.config.full_url(),
-                params=dict(self.config.default_query_params),
-                chunk_label="olinda_focus_ipca",
+        effective_start = self.settings.start_date
+        if (
+            self.settings.load_mode == "incremental"
+            and (self.settings.end_date - self.settings.start_date).days < 14
+        ):
+            # Focus is published Mondays; 14-day OData filter captures recent revisions.
+            effective_start = self.settings.end_date - timedelta(days=14)
+
+        url = self.config.full_url()
+        windows = build_yearly_windows(effective_start, self.settings.end_date)
+        requests_list: list[ExtractionRequest] = []
+        for win_start, win_end in windows:
+            params = dict(self.config.default_query_params)
+            params["$filter"] = (
+                f"Indicador eq 'IPCA' and Data ge '{win_start:%Y-%m-%d}'"
+                f" and Data le '{win_end:%Y-%m-%d}'"
             )
-        ]
+            params["$orderby"] = "Data asc"
+            requests_list.append(
+                ExtractionRequest(
+                    url=url,
+                    params=params,
+                    chunk_label=f"olinda_focus_ipca_{win_start.isoformat()}..{win_end.isoformat()}",
+                )
+            )
+        return requests_list
 
     def extract_records(self, payload: Any) -> list[dict[str, Any]]:
         """Unwrap OData envelope {'@odata.context': ..., 'value': [...]}."""

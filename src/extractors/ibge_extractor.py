@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
+from itertools import groupby
 
 from src.extractors.base import BaseExtractor, ExtractionRequest
 
@@ -57,17 +58,37 @@ class IBGEPopulacaoExtractor(BaseExtractor):
         ]
 
 
+def select_ipca_aggregate(yyyymm: str) -> str:
+    """Route YYYYMM to the corresponding IBGE SIDRA IPCA aggregate table."""
+    if yyyymm <= "201112":
+        return "2938"
+    if yyyymm <= "201912":
+        return "1419"
+    return "7060"
+
+
 class IBGEIpcaExtractor(BaseExtractor):
-    """Extract monthly regional IPCA (SIDRA Table 7060) in 12-period chunks."""
+    """Extract monthly regional IPCA across SIDRA tables (2938/1419/7060) in 12-period chunks."""
 
     def build_requests(self) -> list[ExtractionRequest]:
-        periods = build_year_month_periods(self.settings.start_date, self.settings.end_date)
-        chunks = chunk_periods(periods, chunk_size=12)
-        return [
-            ExtractionRequest(
-                url=self.config.full_url(periods=chunk),
-                params=dict(self.config.default_query_params),
-                chunk_label=chunk,
-            )
-            for chunk in chunks
-        ]
+        effective_start = self.settings.start_date
+        if (
+            self.settings.load_mode == "incremental"
+            and (self.settings.end_date - self.settings.start_date).days < 45
+        ):
+            # Capture monthly IBGE releases (~10-15th of next month) on short daily runs.
+            prev_month = self.settings.end_date.replace(day=1) - timedelta(days=35)
+            effective_start = min(effective_start, prev_month.replace(day=1))
+
+        periods = build_year_month_periods(effective_start, self.settings.end_date)
+        requests_list: list[ExtractionRequest] = []
+        for aggregate, group in groupby(periods, key=select_ipca_aggregate):
+            for chunk in chunk_periods(list(group), chunk_size=12):
+                requests_list.append(
+                    ExtractionRequest(
+                        url=self.config.full_url(aggregate=aggregate, periods=chunk),
+                        params=dict(self.config.default_query_params),
+                        chunk_label=f"agg={aggregate}:{chunk}",
+                    )
+                )
+        return requests_list

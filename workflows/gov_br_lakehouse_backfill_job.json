@@ -1,0 +1,288 @@
+{
+  "name": "gov-br-lakehouse-historical-backfill",
+  "description": "Gov-BR Lakehouse Historical Backfill (Parallel for_each_task Landing Fan-Out + Single Delta Fan-In)",
+  "performance_target": "PERFORMANCE_OPTIMIZED",
+  "tags": {
+    "project": "gov-br-lakehouse",
+    "domain": "financas-publicas-macro",
+    "architecture": "medallion-wap-backfill",
+    "catalog": "gov_br_lakehouse",
+    "env": "prod"
+  },
+  "email_notifications": {
+    "on_failure": [
+      "emanuelsous@gmail.com"
+    ],
+    "no_alert_for_skipped_runs": true
+  },
+  "notification_settings": {
+    "no_alert_for_skipped_runs": true,
+    "no_alert_for_canceled_runs": false
+  },
+  "max_concurrent_runs": 1,
+  "timeout_seconds": 14400,
+  "schedule": {
+    "quartz_cron_expression": "0 0 1 * * ?",
+    "timezone_id": "America/Sao_Paulo",
+    "pause_status": "PAUSED"
+  },
+  "git_source": {
+    "git_url": "https://github.com/manueas/data-engineering-databricks.git",
+    "git_provider": "gitHub",
+    "git_branch": "main"
+  },
+  "environments": [
+    {
+      "environment_key": "serverless_default",
+      "spec": {
+        "client": "4",
+        "dependencies": [
+          "requests>=2.31.0,<3.0.0"
+        ]
+      }
+    }
+  ],
+  "parameters": [
+    {
+      "name": "catalog",
+      "default": "gov_br_lakehouse"
+    },
+    {
+      "name": "schema_prefix",
+      "default": ""
+    },
+    {
+      "name": "load_mode",
+      "default": "full"
+    },
+    {
+      "name": "entities",
+      "default": "bcb_ptax,bcb_focus,ibge_ipca,emendas"
+    },
+    {
+      "name": "years_json",
+      "default": "[\"2019\", \"2020\", \"2021\", \"2022\", \"2023\", \"2024\", \"2025\"]"
+    },
+    {
+      "name": "max_pages_override",
+      "default": ""
+    },
+    {
+      "name": "run_id",
+      "default": "{{job.run_id}}"
+    }
+  ],
+  "tasks": [
+    {
+      "task_key": "00_preflight_ops",
+      "description": "Validate catalog, schemas, UC Volume, Secrets, and HTTPS reachability",
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/00_preflight_ops",
+        "source": "GIT",
+        "base_parameters": {
+          "start_date": "01/01/2019",
+          "end_date": "31/12/2025"
+        }
+      },
+      "max_retries": 1,
+      "min_retry_interval_millis": 15000,
+      "timeout_seconds": 600
+    },
+    {
+      "task_key": "01_backfill_landing_por_ano",
+      "description": "Parallel Fan-Out: ingest each historical year into isolated UC Volume partitions",
+      "depends_on": [
+        {
+          "task_key": "00_preflight_ops"
+        }
+      ],
+      "for_each_task": {
+        "inputs": "{{job.parameters.years_json}}",
+        "concurrency": 3,
+        "task": {
+          "task_key": "01_backfill_landing_ano_item",
+          "environment_key": "serverless_default",
+          "notebook_task": {
+            "notebook_path": "notebooks/01_ingestao_apis_landing",
+            "source": "GIT",
+            "base_parameters": {
+              "start_date": "01/01/{{input}}",
+              "end_date": "31/12/{{input}}",
+              "load_mode": "incremental"
+            }
+          },
+          "max_retries": 2,
+          "min_retry_interval_millis": 30000,
+          "timeout_seconds": 3600
+        }
+      }
+    },
+    {
+      "task_key": "02_camada_bronze",
+      "description": "Fan-In: read all Landing year partitions (load_mode=full) into Bronze Delta",
+      "depends_on": [
+        {
+          "task_key": "01_backfill_landing_por_ano"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/02_camada_bronze",
+        "source": "GIT",
+        "base_parameters": {
+          "start_date": "01/01/2019",
+          "end_date": "31/12/2025"
+        }
+      },
+      "max_retries": 1,
+      "min_retry_interval_millis": 15000,
+      "timeout_seconds": 1200
+    },
+    {
+      "task_key": "gate_02_bronze",
+      "description": "Quality Gate 2: verify Bronze row counts and schema invariants",
+      "depends_on": [
+        {
+          "task_key": "02_camada_bronze"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/99_gate_validator",
+        "source": "GIT",
+        "base_parameters": {
+          "gate_name": "post_bronze",
+          "start_date": "01/01/2019",
+          "end_date": "31/12/2025"
+        }
+      },
+      "max_retries": 0,
+      "timeout_seconds": 300
+    },
+    {
+      "task_key": "03_camada_silver_upsert",
+      "description": "Fan-In: single-writer Silver MERGE INTO across all historical years",
+      "depends_on": [
+        {
+          "task_key": "gate_02_bronze"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/03_camada_silver_upsert",
+        "source": "GIT",
+        "base_parameters": {
+          "start_date": "01/01/2019",
+          "end_date": "31/12/2025"
+        }
+      },
+      "max_retries": 1,
+      "min_retry_interval_millis": 15000,
+      "timeout_seconds": 1200
+    },
+    {
+      "task_key": "gate_03_silver",
+      "description": "Quality Gate 3: verify Silver uniqueness, null ratio, and domain rules",
+      "depends_on": [
+        {
+          "task_key": "03_camada_silver_upsert"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/99_gate_validator",
+        "source": "GIT",
+        "base_parameters": {
+          "gate_name": "post_silver",
+          "start_date": "01/01/2019",
+          "end_date": "31/12/2025"
+        }
+      },
+      "max_retries": 0,
+      "timeout_seconds": 300
+    },
+    {
+      "task_key": "04_camada_gold_staging",
+      "description": "Build Star Schema dimensions, facts, and marts into gold_staging",
+      "depends_on": [
+        {
+          "task_key": "gate_03_silver"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/04_camada_gold_staging",
+        "source": "GIT",
+        "base_parameters": {
+          "start_date": "01/01/2019",
+          "end_date": "31/12/2025"
+        }
+      },
+      "max_retries": 1,
+      "min_retry_interval_millis": 15000,
+      "timeout_seconds": 1200
+    },
+    {
+      "task_key": "05_quality_wap_publish_governanca",
+      "description": "WAP Gate -> Atomic publish to gold -> OPTIMIZE/VACUUM",
+      "depends_on": [
+        {
+          "task_key": "04_camada_gold_staging"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/05_quality_wap_publish_governanca",
+        "source": "GIT",
+        "base_parameters": {
+          "start_date": "01/01/2019",
+          "end_date": "31/12/2025"
+        }
+      },
+      "max_retries": 0,
+      "timeout_seconds": 1200
+    },
+    {
+      "task_key": "06_smoke_test_bi_e_exploracao",
+      "description": "Run 5 Gold business-question analytical queries as post-publish smoke test",
+      "depends_on": [
+        {
+          "task_key": "05_quality_wap_publish_governanca"
+        }
+      ],
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/06_smoke_test_bi_e_exploracao",
+        "source": "GIT",
+        "base_parameters": {
+          "start_date": "01/01/2019",
+          "end_date": "31/12/2025"
+        }
+      },
+      "max_retries": 0,
+      "timeout_seconds": 600
+    },
+    {
+      "task_key": "07_ops_audit_summary",
+      "description": "Consolidate pipeline_run_audit and SLA verdict (runs even on upstream failure)",
+      "depends_on": [
+        {
+          "task_key": "06_smoke_test_bi_e_exploracao"
+        }
+      ],
+      "run_if": "ALL_DONE",
+      "environment_key": "serverless_default",
+      "notebook_task": {
+        "notebook_path": "notebooks/07_ops_audit_summary",
+        "source": "GIT",
+        "base_parameters": {
+          "start_date": "01/01/2019",
+          "end_date": "31/12/2025"
+        }
+      },
+      "max_retries": 0,
+      "timeout_seconds": 300
+    }
+  ]
+}

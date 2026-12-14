@@ -24,6 +24,7 @@ flowchart LR
     E05 --> E06["E06: Notebooks, Workflow 11 Tasks & Go-Live"]
     E06 --> E07["E07: AI/BI Dashboard, UI Tuning & Alertas"]
     E07 --> E08["E08: README Final, Revisão & Entrega 30/12"]
+    E08 --> E09["E09: Paralelismo, Lookback D-7 & Backfill 2019–2025"]
 ```
 
 ---
@@ -140,6 +141,22 @@ flowchart LR
   - [x] **T8.3** Auditar o repositório público no GitHub (zero segredos, `input/` ausente, CI 100% verde, links funcionando) e fazer ensaio de arguição usando `docs/DECISIONS.md`.
   - [ ] **T8.4** Realizar a entrega oficial antes de **30/12/2026 - 12h**.
 - **Critério de Aceite (DoD):** 100% dos entregáveis da Seção 05 verificados e entregues com margem de segurança.
+
+---
+
+## E09 — Otimização Incremental (`D-7`), Paralelismo em 2 Níveis & Backfill Histórico (`2019–2025`)
+- **Branch sugerida:** `feature/e09-parallelism-backfill-2019`
+- **Dependência:** `E06` / `E08`
+- **Objetivo:** Recuperar o SLA de `900s` (15 min) no pipeline diário eliminando o gargalo de `D-30` em `convenios` e `bcb_focus`, introduzir paralelismo seguro em 2 níveis (`ThreadPoolExecutor` por domínio na Landing + `for_each_task` Fan-Out/Fan-In no Workflow de Histórico) e carregar a série histórica completa desde **`2019-01`**.
+- **Tasks:**
+  - [x] **T9.1** `[EVOLUIR]` Ajustar lookback `AUTO` em `src/config/settings.py` para **`D-7..D-1`** (`timedelta(days=7)`), mantendo datas `DD/MM/YYYY` explícitas para backfills.
+  - [x] **T9.2** `[EVOLUIR]` Evoluir `IBGEIpcaExtractor` (`src/extractors/ibge_extractor.py` + `config/apis/ibge.json`) com roteamento multi-tabela SIDRA por período (`2938` `<= 201112`, `1419` `201201..201912`, `7060` `>= 202001`) e expansão automática `M-2..M` em janelas curtas incrementais.
+  - [x] **T9.3** `[EVOLUIR]` Evoluir `BCBFocusExtractor` (`src/extractors/bcb_extractor.py`) com `$filter=Indicador eq 'IPCA' and Data ge ... and Data le ...` + `$orderby=Data asc` em janelas anuais (reduzindo a carga diária de ~180s para `< 5s` e habilitando backfill desde 2010/2019).
+  - [x] **T9.4** `[EVOLUIR]` Ativar **Paralelismo Nível 1** em `notebooks/01_ingestao_apis_landing.py` via `ThreadPoolExecutor(max_workers=3)` agrupado por domínio (`CGU` || `BCB` || `IBGE`), reutilizando `ResilientHTTPClient` thread-safe.
+  - [x] **T9.5** `[NOVO]` Criar **Paralelismo Nível 2** com novo Databricks Workflow `workflows/gov_br_lakehouse_backfill_job.json` (`gov-br-lakehouse-historical-backfill`) usando `for_each_task` (`concurrency=3`) na Landing por ano (`2019..2025`) + Fan-In único (`load_mode=full`) para Bronze → Silver → Gold WAP (zero `ConcurrentAppendException` no Delta Lake), com schedule `01:00 BRT` (`PAUSED` por padrão para acionamento controlado na madrugada).
+  - [x] **T9.6** `[EVOLUIR]` Atualizar testes unitários (`tests/test_extractors.py`, `tests/test_settings.py`, `tests/test_workflow_and_notebooks.py`), `docs/DECISIONS.md` (novo ADR) e `docs/LESSONS_LEARNED.md`; validar `ruff` + `pytest`, abrir PR e fazer merge em `main`.
+  - [ ] **T9.7** `[NOVO]` Sincronizar o Git Folder e ambos os Workflows no Databricks, executar o backfill `2019–2025` para **`bcb_ptax,bcb_focus,ibge_ipca,emendas`** (~8 min), deixar o job de histórico pronto/agendado para `convenios` na madrugada (`01:00 BRT`) e validar cobertura contínua desde `2019-01` nas tabelas Gold.
+- **Critério de Aceite (DoD):** CI 100% verde, histórico `2019–2026` validado em `gold.dim_macro_mensal` e `gold.fct_emendas`, job de backfill versionado e provisionado no Databricks, e job diário otimizado pronto para cumprir SLA `< 900s`.
 
 ---
 

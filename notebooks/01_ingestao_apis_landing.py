@@ -29,32 +29,50 @@ logger = get_logger("notebook.01_ingestao_apis_landing", run_id=settings.run_id)
 
 # COMMAND ----------
 
+from collections import defaultdict  # noqa: E402
+from concurrent.futures import ThreadPoolExecutor, as_completed  # noqa: E402
 from datetime import UTC, datetime  # noqa: E402
 
 http_client = ResilientHTTPClient()
+entities_by_domain: dict[str, list[str]] = defaultdict(list)
+for entity in settings.entities:
+    entities_by_domain[settings.api_configs[entity].domain].append(entity)
+
+
+def _ingest_domain(domain_entities: list[str]) -> tuple[list, list[dict]]:
+    domain_results = []
+    domain_telemetry = []
+    for entity in domain_entities:
+        extractor = build_extractor(entity, settings, http_client)
+        with obs.track_step("landing", entity) as tracker:
+            result = extractor.run()
+            tracker.rows_out = result.record_count
+            domain_results.append(result)
+            if result.telemetry:
+                unmapped = result.telemetry.get("unmapped_status_codes") or []
+                domain_telemetry.append(
+                    {
+                        "run_id": settings.run_id,
+                        "entity": entity,
+                        "is_stale_fallback": result.is_stale_fallback,
+                        "pages_fetched": result.pages_fetched,
+                        "record_count": result.record_count,
+                        "recorded_at_utc": datetime.now(UTC).isoformat(),
+                        **result.telemetry,
+                        "unmapped_status_codes": ",".join(str(c) for c in unmapped),
+                    }
+                )
+    return domain_results, domain_telemetry
+
+
 results = []
 telemetry_rows = []
-
-for entity in settings.entities:
-    extractor = build_extractor(entity, settings, http_client)
-    with obs.track_step("landing", entity) as tracker:
-        result = extractor.run()
-        tracker.rows_out = result.record_count
-        results.append(result)
-        if result.telemetry:
-            unmapped = result.telemetry.get("unmapped_status_codes") or []
-            telemetry_rows.append(
-                {
-                    "run_id": settings.run_id,
-                    "entity": entity,
-                    "is_stale_fallback": result.is_stale_fallback,
-                    "pages_fetched": result.pages_fetched,
-                    "record_count": result.record_count,
-                    "recorded_at_utc": datetime.now(UTC).isoformat(),
-                    **result.telemetry,
-                    "unmapped_status_codes": ",".join(str(c) for c in unmapped),
-                }
-            )
+with ThreadPoolExecutor(max_workers=max(1, min(3, len(entities_by_domain)))) as executor:
+    futures = [executor.submit(_ingest_domain, ents) for ents in entities_by_domain.values()]
+    for future in as_completed(futures):
+        dom_res, dom_tel = future.result()
+        results.extend(dom_res)
+        telemetry_rows.extend(dom_tel)
 
 ops_writer.write_layer_step_metrics([m.to_dict() for m in obs.steps])
 ops_writer.write_api_call_telemetry(telemetry_rows)

@@ -174,8 +174,23 @@ def test_bcb_focus_odata_pagination_and_unwrapping(
 
     assert res.record_count == 1001
     assert res.pages_fetched == 2
+    first_call_params = http_client.get_json.call_args_list[0].kwargs["params"]
+    assert "Indicador eq 'IPCA'" in first_call_params["$filter"]
+    assert "Data ge '2025-01-01'" in first_call_params["$filter"]
+    assert "Data le '2025-01-15'" in first_call_params["$filter"]
+    assert first_call_params["$orderby"] == "Data asc"
     second_call_params = http_client.get_json.call_args_list[1].kwargs["params"]
     assert second_call_params["$skip"] == 1000
+
+
+def test_bcb_focus_short_incremental_expands_14_days(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = _make_settings(monkeypatch, start="08/12/2026", end="14/12/2026")
+    http_client = MagicMock(spec=ResilientHTTPClient)
+    focus = BCBFocusExtractor(settings.api_configs["bcb_focus"], settings, http_client)
+    reqs = focus.build_requests()
+    assert len(reqs) == 1
+    assert "Data ge '2026-11-30'" in reqs[0].params["$filter"]
+    assert "Data le '2026-12-14'" in reqs[0].params["$filter"]
 
 
 def test_ibge_and_bcb_ptax_requests_and_stale_fallback(
@@ -213,8 +228,21 @@ def test_ibge_and_bcb_ptax_requests_and_stale_fallback(
     with pytest.raises(APIError):
         ptax.run(output_base_dir=tmp_path)
 
-    # Verify IBGE Populacao & IPCA request builders
+    # Verify IBGE Populacao & IPCA request builders (including multi-table historical routing)
     pop = IBGEPopulacaoExtractor(settings.api_configs["ibge_populacao"], settings, http_client)
     ipca = IBGEIpcaExtractor(settings.api_configs["ibge_ipca"], settings, http_client)
     assert pop.build_requests()[0].params == {"localidades": "N3[all]"}
-    assert "202501" in ipca.build_requests()[0].url
+    ipca_reqs = ipca.build_requests()
+    assert "/agregados/7060/" in ipca_reqs[0].url
+    assert "202411|202412|202501" in ipca_reqs[0].url
+
+    hist_settings = _make_settings(monkeypatch, start="01/01/2010", end="31/12/2021")
+    hist_ipca = IBGEIpcaExtractor(
+        hist_settings.api_configs["ibge_ipca"],
+        hist_settings,
+        http_client,
+    )
+    hist_urls = [r.url for r in hist_ipca.build_requests()]
+    assert any("/agregados/2938/" in u and "201001" in u for u in hist_urls)
+    assert any("/agregados/1419/" in u and "201901" in u for u in hist_urls)
+    assert any("/agregados/7060/" in u and "202001" in u for u in hist_urls)
