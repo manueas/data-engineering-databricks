@@ -36,7 +36,7 @@
     },
     "ibge_ipca": {
       "base_url": "https://servicodados.ibge.gov.br",
-      "endpoint": "/api/v3/agregados/7060/periodos/{periods}/variaveis/63",
+      "endpoint": "/api/v3/agregados/{aggregate}/periodos/{periods}/variaveis/63",
       "pagination_type": "none",
       "page_param": null,
       "default_query_params": {

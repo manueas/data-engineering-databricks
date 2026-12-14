@@ -177,6 +177,18 @@
 - **Consequências:** Entrega autônoma, auditável e segura do commit local até o Databricks Workflow de produção, com cobertura mínima de testes garantida por gate automático.
 
 ---
+
+### ADR-016: Lookback Híbrido (`D-7..D-1`), Roteamento Multi-Tabela IBGE & Paralelismo em 2 Níveis (`E09`)
+- **Status:** Aceito (`2026-12-14`)
+- **Contexto:** Na primeira rodada agendada (`14/12/2026`), a janela `AUTO` uniforme de 30 dias (`D-30..D-1`) fez `convenios` atingir o teto de paginação (`500` páginas = `7.500` registros) em `1.468s` (~24,5 min), violando o SLA de `900s`, enquanto `bcb_focus` baixava 50k linhas sem filtro (`180s`). Além disso, a tabela SIDRA `7060` do IBGE inicia apenas em `2020-01`, impedindo séries históricas desde `2010`/`2019`.
+- **Decisão:**
+  1. **Lookback Híbrido:** Alterar `AUTO` padrão em `settings.py` para **`D-7..D-1`** (`convenios`, `bcb_ptax`, `emendas`), expandir automaticamente `bcb_focus` para **`$filter=Indicador eq 'IPCA'` de `D-14..D-1`** e `ibge_ipca` para **`M-2..M`** em janelas incrementais curtas.
+  2. **Roteamento Multi-Tabela IBGE IPCA:** Mapear períodos `<= 201112` → agregado `2938`, `201201..201912` → agregado `1419`, e `>= 202001` → agregado `7060`.
+  3. **Paralelismo em 2 Níveis:** (a) No Job Diário, executar os domínios independentes (`CGU` || `BCB` || `IBGE`) em paralelo via `ThreadPoolExecutor(max_workers=3)` em `01_ingestao_apis_landing.py`; (b) Criar workflow dedicado `workflows/gov_br_lakehouse_backfill_job.json` usando `for_each_task` (`concurrency=3`) apenas na **Landing** (partições isoladas por ano no UC Volume) seguido de **Fan-In único** (`load_mode=full`) para Bronze → Silver → Gold WAP, evitando `ConcurrentAppendException` no Delta Lake.
+- **Alternativas Consideradas:** (1) Manter `D-30` e aumentar o SLA para `2700s` — mascararia o truncamento silencioso de `convenios`; (2) Paralelizar Bronze/Silver por ano em múltiplos jobs — causaria conflitos concorrentes de `MERGE INTO` no Delta Lake.
+- **Consequências:** Redução drástica da duração diária (recuperando SLA `< 900s`), zero truncamento em `convenios` e cobertura histórica contínua desde `2019-01` (e suporte técnico a `2010+` para Macro).
+
+---
 ---
 
 # PARTE 2 — Guia de Arguição Técnica (12 Perguntas Difíceis de Banca)

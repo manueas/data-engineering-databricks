@@ -42,7 +42,13 @@ class APISourceConfig:
 
     def full_url(self, **path_params: str) -> str:
         """Build the full HTTPS URL, substituting any path template placeholders."""
-        endpoint = self.endpoint.format(**path_params) if path_params else self.endpoint
+        if path_params:
+            resolved = dict(path_params)
+            if "{aggregate}" in self.endpoint and "aggregate" not in resolved:
+                resolved["aggregate"] = "7060"
+            endpoint = self.endpoint.format(**resolved)
+        else:
+            endpoint = self.endpoint
         return f"{self.base_url.rstrip('/')}/{endpoint.lstrip('/')}"
 
     def build_headers(self) -> dict[str, str]:

@@ -35,7 +35,7 @@ def resolve_date_window(
     *,
     reference_date: date | None = None,
 ) -> tuple[date, date]:
-    """Resolve 'AUTO' (D-30..D-1) or explicit DD/MM/YYYY dates into validated date bounds."""
+    """Resolve 'AUTO' (D-7..D-1) or explicit DD/MM/YYYY dates into validated date bounds."""
     today = reference_date or datetime.now(_BRT_TZ).date()
     start_raw = (start_date or "AUTO").strip()
     end_raw = (end_date or "AUTO").strip()
@@ -47,7 +47,7 @@ def resolve_date_window(
             else datetime.strptime(end_raw, "%d/%m/%Y").date()
         )
         resolved_start = (
-            today - timedelta(days=30)
+            today - timedelta(days=7)
             if start_raw.upper() == "AUTO"
             else datetime.strptime(start_raw, "%d/%m/%Y").date()
         )
