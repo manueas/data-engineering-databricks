@@ -7,7 +7,7 @@ import json
 import shutil
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +42,34 @@ class ExtractionResult:
     is_stale_fallback: bool
     loop_detected: bool
     telemetry: dict[str, Any]
+    skipped_by_cadence: bool = False
+
+
+def find_fresh_manifest(
+    entity_root: Path,
+    reference_date: date,
+    cadence_days: int,
+) -> Path | None:
+    """Return the latest valid Landing partition dir within cadence_days of reference_date."""
+    if cadence_days <= 0 or not entity_root.is_dir():
+        return None
+    candidates = sorted(entity_root.glob("ano=*/mes=*/dia=*/_manifest.json"), reverse=True)
+    for manifest_file in candidates:
+        part_dir = manifest_file.parent
+        if not (part_dir / "data.json").is_file():
+            continue
+        try:
+            manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+            ext_raw = manifest.get("extraction_date")
+            if int(manifest.get("record_count", 0)) <= 0 or not ext_raw:
+                continue
+            ext_date = date.fromisoformat(str(ext_raw))
+        except (OSError, json.JSONDecodeError, ValueError):
+            continue
+        age_days = (reference_date - ext_date).days
+        if 0 <= age_days < cadence_days:
+            return part_dir
+    return None
 
 
 def compute_payload_sha256(payload: Any) -> str:
@@ -248,6 +276,42 @@ class BaseExtractor(ABC):
         """Execute preflight, paginated/chunked extraction, validation, and atomic Landing write."""
         output_dir = self._resolve_output_dir(output_base_dir)
         telemetry = APITelemetryStats()
+
+        if self.settings.load_mode == "incremental" and self.config.refresh_cadence_days > 0:
+            entity_root = output_dir.parents[2]
+            fresh_dir = find_fresh_manifest(
+                entity_root, self.settings.end_date, self.config.refresh_cadence_days
+            )
+            if fresh_dir is not None and fresh_dir.resolve() != output_dir.resolve():
+                self.logger.info(
+                    f"Skipping {self.config.entity} extraction "
+                    f"(refresh_cadence_days={self.config.refresh_cadence_days})",
+                    extra={"entity": self.config.entity, "fresh_dir": str(fresh_dir)},
+                )
+                return ExtractionResult(
+                    entity=self.config.entity,
+                    run_id=self.settings.run_id,
+                    output_dir=str(fresh_dir),
+                    manifest_path=str(fresh_dir / "_manifest.json"),
+                    data_path=str(fresh_dir / "data.json"),
+                    record_count=0,
+                    pages_fetched=0,
+                    is_truncated=False,
+                    is_stale_fallback=False,
+                    loop_detected=False,
+                    skipped_by_cadence=True,
+                    telemetry={
+                        "total_requests": 0,
+                        "retry_count": 0,
+                        "http_429_count": 0,
+                        "http_5xx_count": 0,
+                        "unmapped_status_codes": [],
+                        "circuit_breaker_opened": False,
+                        "avg_latency_ms": 0.0,
+                        "max_latency_ms": 0.0,
+                    },
+                )
+
         headers = self.config.build_headers()
 
         try:

@@ -33,6 +33,7 @@ class APISourceConfig:
     timeout_seconds: tuple[float, float] = (10.0, 30.0)
     max_retries: int = 3
     max_pages: int = 100
+    refresh_cadence_days: int = 0
     allow_stale_fallback: bool = False
     allow_404_empty: bool = False
     expected_root_type: str = "list"
@@ -137,7 +138,8 @@ def _validate_entity_config(
     max_retries = int(raw.get("max_retries", 3))
     default_max_pages = raw.get("max_pages", 100)
     max_pages = int(max_pages_override if max_pages_override is not None else default_max_pages)
-    if rate_limit <= 0 or max_retries < 0 or max_pages < 1:
+    refresh_cadence_days = int(raw.get("refresh_cadence_days", 0))
+    if rate_limit <= 0 or max_retries < 0 or max_pages < 1 or refresh_cadence_days < 0:
         raise ConfigValidationError(f"Invalid numeric limits in config for '{entity}'")
 
     return APISourceConfig(
@@ -153,6 +155,7 @@ def _validate_entity_config(
         timeout_seconds=_parse_timeout(raw.get("timeout_seconds", [10, 30]), entity),
         max_retries=max_retries,
         max_pages=max_pages,
+        refresh_cadence_days=refresh_cadence_days,
         allow_stale_fallback=bool(raw.get("allow_stale_fallback", False)),
         allow_404_empty=bool(raw.get("allow_404_empty", False)),
         expected_root_type=expected_root_type,

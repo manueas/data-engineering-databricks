@@ -160,6 +160,19 @@ flowchart LR
 
 ---
 
+## E10 — Governança de Cadência (`Reference Data TTL`) & Formalização de CDC em 2 Níveis
+- **Branch sugerida:** `feature/e10-cdc-cadence-guard`
+- **Dependência:** `E09`
+- **Objetivo:** Implementar **Cadence Guard (`refresh_cadence_days`)** declarativo para entidades de baixa frequência (`ibge_municipios` e `ibge_populacao`) preservando a Bronze/Silver intactas, e formalizar tecnicamente a matriz de janelas de atualização (`D-7`, `D-14`, `M-2`) + arquitetura de **CDC em 2 níveis** (Hash-Diff + Delta CDF).
+- **Tasks:**
+  - [x] **T10.1** `[EVOLUIR]` Adicionar `refresh_cadence_days` em `config/apis/ibge.json` (`ibge_municipios: 30`, `ibge_populacao: 90`) e no contrato `APISourceConfig` (`src/config/api_config_loader.py`).
+  - [x] **T10.2** `[EVOLUIR]` Implementar **Cadence Guard (TTL)** em `BaseExtractor` (`src/extractors/base.py`) e suporte idempotente em `BronzeIngestor` (`src/bronze/ingestor.py`) quando `load_mode == "incremental"` e a partição do dia for pulada por cadência (garantindo zero chamadas HTTP redundantes e zero `AnalysisException`).
+  - [x] **T10.3** `[TESTAR]` Cobrir cenários unitários do Cadence Guard (TTL válido → pula HTTP; TTL vencido → extrai; `load_mode=full` → ignora TTL; Bronze pula partição pulada por cadência) em `tests/test_extractors.py` e `tests/test_bronze_and_silver.py`.
+  - [x] **T10.4** `[DOCS]` Atualizar `docs/DECISIONS.md` (enriquecer `ADR-016` com Matriz de Janelas, criar `ADR-017` sobre CDC em 2 níveis / SCD1 vs. SCD2 / Reference Data e adicionar Perguntas 15–16 ao Guia de Arguição) e `docs/DATA_SYSTEM_DESIGN.md`.
+- **Critério de Aceite (DoD):** CI 100% verde (`ruff` + `pytest >= 80%`), entidades de referência protegidas por TTL sem quebrar o DAG incremental, e documentação arquitetural completa para arguição de banca.
+
+---
+
 ## Cronograma Macro Sugerido (12/12 → 30/12/2026)
 
 | Período | Épicos | Marco / Entrega Intermediária |
