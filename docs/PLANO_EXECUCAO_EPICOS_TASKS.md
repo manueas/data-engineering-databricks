@@ -173,6 +173,19 @@ flowchart LR
 
 ---
 
+## E11 — Modernização SQL Databricks (`NAMED_STRUCT` Hash CDC & `QUALIFY`)
+- **Branch sugerida:** `feature/e11-sql-named-struct-qualify`
+- **Dependência:** `E10`
+- **Objetivo:** Adotar idioms modernos do Spark/Databricks SQL nas transformações Silver e Gold sem quebrar o schema do BI: `SHA2(TO_JSON(NAMED_STRUCT(...)), 256)` para `_record_hash` CDC e `QUALIFY ROW_NUMBER() OVER (...) = 1` para deduplicação sem CTEs redundantes.
+- **Tasks:**
+  - [x] **T11.1** `[EVOLUIR]` Migrar `_record_hash` para `SHA2(TO_JSON(NAMED_STRUCT(...)), 256)` e deduplicação para `QUALIFY ROW_NUMBER() OVER (...) = 1` nos 6 scripts Silver (`sql/silver/01..06`).
+  - [x] **T11.2** `[EVOLUIR]` Modernizar `focus_latest` em `sql/gold/04_dim_macro_mensal.sql` com `QUALIFY ROW_NUMBER() OVER (...) = 1`.
+  - [x] **T11.3** `[TESTAR]` Adicionar validação de contrato em `tests/test_bronze_and_silver.py` garantindo uso de `NAMED_STRUCT` e `QUALIFY` nos SQLs Silver.
+  - [x] **T11.4** `[DOCS]` Registrar **`ADR-018`** em `docs/DECISIONS.md` documentando critérios de uso de `STRUCT`/`NAMED_STRUCT`/`VARIANT` vs. *flattening* em Medalhão + BI.
+- **Critério de Aceite (DoD):** CI 100% verde (`ruff` + `pytest >= 80%`), SQLs Silver/Gold validados sem regressão de schema e `ADR-018` publicado.
+
+---
+
 ## Cronograma Macro Sugerido (12/12 → 30/12/2026)
 
 | Período | Épicos | Marco / Entrega Intermediária |

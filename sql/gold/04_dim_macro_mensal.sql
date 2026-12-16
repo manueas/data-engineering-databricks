@@ -41,13 +41,13 @@ focus_latest AS (
         mediana_expectativa AS focus_ipca_mediana_pct,
         media_expectativa AS focus_ipca_media_pct,
         desvio_padrao AS focus_ipca_desvio_padrao,
-        numero_respondentes AS focus_numero_respondentes,
-        ROW_NUMBER() OVER (
-            PARTITION BY data_referencia
-            ORDER BY data_pesquisa DESC
-        ) AS _rn
+        numero_respondentes AS focus_numero_respondentes
     FROM IDENTIFIER(:catalog || '.' || :schema_silver || '.bcb_focus_mensal')
     WHERE indicador = 'IPCA'
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY data_referencia
+        ORDER BY data_pesquisa DESC
+    ) = 1
 ),
 base_grid AS (
     SELECT
@@ -89,4 +89,3 @@ LEFT JOIN ipca_nacional inat
     ON g.ano_mes = inat.ano_mes
 LEFT JOIN focus_latest fl
     ON g.ano_mes = fl.ano_mes
-    AND fl._rn = 1

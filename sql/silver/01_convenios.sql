@@ -101,12 +101,12 @@ normalized AS (
         valor_contrapartida_brl,
         _extraction_date,
         _ingested_at_utc,
-        _run_id,
-        ROW_NUMBER() OVER (
-            PARTITION BY id_convenio
-            ORDER BY _ingested_at_utc DESC, _extraction_date DESC
-        ) AS _rn
+        _run_id
     FROM base
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY id_convenio
+        ORDER BY _ingested_at_utc DESC, _extraction_date DESC
+    ) = 1
 )
 SELECT
     id_convenio,
@@ -134,19 +134,19 @@ SELECT
     valor_liberado_brl,
     valor_contrapartida_brl,
     SHA2(
-        CONCAT_WS(
-            '||',
-            id_convenio,
-            COALESCE(situacao, ''),
-            COALESCE(sigla_uf, ''),
-            COALESCE(CAST(valor_global_brl AS STRING), ''),
-            COALESCE(CAST(valor_liberado_brl AS STRING), ''),
-            COALESCE(CAST(valor_contrapartida_brl AS STRING), ''),
-            COALESCE(CAST(data_fim_vigencia AS STRING), '')
+        TO_JSON(
+            NAMED_STRUCT(
+                'id_convenio', id_convenio,
+                'situacao', situacao,
+                'sigla_uf', sigla_uf,
+                'valor_global_brl', valor_global_brl,
+                'valor_liberado_brl', valor_liberado_brl,
+                'valor_contrapartida_brl', valor_contrapartida_brl,
+                'data_fim_vigencia', data_fim_vigencia
+            )
         ),
         256
     ) AS _record_hash,
     _run_id AS _last_run_id,
     CURRENT_TIMESTAMP() AS _silver_updated_at
 FROM normalized
-WHERE _rn = 1
