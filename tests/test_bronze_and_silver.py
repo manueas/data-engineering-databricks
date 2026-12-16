@@ -263,6 +263,12 @@ def test_all_silver_sql_templates_render_and_satisfy_contracts() -> None:
     focus_sql = runner.load_and_render("silver/06_bcb_focus_mensal.sql")
     assert "= 'IPCA'" in focus_sql
 
+    for spec in SILVER_TABLE_SPECS.values():
+        silver_sql = runner.load_and_render(spec.sql_file)
+        assert "NAMED_STRUCT(" in silver_sql
+        assert "TO_JSON(" in silver_sql
+        assert "QUALIFY ROW_NUMBER() OVER" in silver_sql
+
 
 def test_silver_upserter_create_and_merge_with_cdf_and_metrics() -> None:
     settings = _make_settings()

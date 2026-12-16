@@ -34,13 +34,13 @@ dedup AS (
         maximo_expectativa,
         numero_respondentes,
         base_calculo,
-        _run_id,
-        ROW_NUMBER() OVER (
-            PARTITION BY indicador, data_referencia, data_pesquisa
-            ORDER BY COALESCE(base_calculo, 0) ASC, _ingested_at_utc DESC, _extraction_date DESC
-        ) AS _rn
+        _run_id
     FROM base
     WHERE data_pesquisa IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY indicador, data_referencia, data_pesquisa
+        ORDER BY COALESCE(base_calculo, 0) ASC, _ingested_at_utc DESC, _extraction_date DESC
+    ) = 1
 )
 SELECT
     indicador,
@@ -54,18 +54,18 @@ SELECT
     numero_respondentes,
     base_calculo,
     SHA2(
-        CONCAT_WS(
-            '||',
-            indicador,
-            data_referencia,
-            CAST(data_pesquisa AS STRING),
-            COALESCE(CAST(mediana_expectativa AS STRING), ''),
-            COALESCE(CAST(media_expectativa AS STRING), ''),
-            COALESCE(CAST(numero_respondentes AS STRING), '')
+        TO_JSON(
+            NAMED_STRUCT(
+                'indicador', indicador,
+                'data_referencia', data_referencia,
+                'data_pesquisa', data_pesquisa,
+                'mediana_expectativa', mediana_expectativa,
+                'media_expectativa', media_expectativa,
+                'numero_respondentes', numero_respondentes
+            )
         ),
         256
     ) AS _record_hash,
     _run_id AS _last_run_id,
     CURRENT_TIMESTAMP() AS _silver_updated_at
 FROM dedup
-WHERE _rn = 1

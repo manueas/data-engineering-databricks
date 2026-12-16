@@ -70,12 +70,12 @@ mapped AS (
         valor_resto_inscrito_brl,
         valor_resto_cancelado_brl,
         valor_resto_pago_brl,
-        _run_id,
-        ROW_NUMBER() OVER (
-            PARTITION BY codigo_emenda
-            ORDER BY _ingested_at_utc DESC, _extraction_date DESC
-        ) AS _rn
+        _run_id
     FROM base
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY codigo_emenda
+        ORDER BY _ingested_at_utc DESC, _extraction_date DESC
+    ) = 1
 )
 SELECT
     codigo_emenda,
@@ -94,19 +94,19 @@ SELECT
     valor_resto_cancelado_brl,
     valor_resto_pago_brl,
     SHA2(
-        CONCAT_WS(
-            '||',
-            codigo_emenda,
-            COALESCE(CAST(ano AS STRING), ''),
-            COALESCE(sigla_uf, ''),
-            COALESCE(funcao, ''),
-            COALESCE(CAST(valor_empenhado_brl AS STRING), ''),
-            COALESCE(CAST(valor_liquidado_brl AS STRING), ''),
-            COALESCE(CAST(valor_pago_brl AS STRING), '')
+        TO_JSON(
+            NAMED_STRUCT(
+                'codigo_emenda', codigo_emenda,
+                'ano', ano,
+                'sigla_uf', sigla_uf,
+                'funcao', funcao,
+                'valor_empenhado_brl', valor_empenhado_brl,
+                'valor_liquidado_brl', valor_liquidado_brl,
+                'valor_pago_brl', valor_pago_brl
+            )
         ),
         256
     ) AS _record_hash,
     _run_id AS _last_run_id,
     CURRENT_TIMESTAMP() AS _silver_updated_at
 FROM mapped
-WHERE _rn = 1

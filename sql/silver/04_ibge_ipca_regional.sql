@@ -38,12 +38,12 @@ dedup AS (
             ELSE 'RG'
         END AS sigla_uf,
         ipca_variacao_mensal_pct,
-        _run_id,
-        ROW_NUMBER() OVER (
-            PARTITION BY ano_mes, codigo_localidade_ibge
-            ORDER BY _ingested_at_utc DESC, _extraction_date DESC
-        ) AS _rn
+        _run_id
     FROM exploded
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY ano_mes, codigo_localidade_ibge
+        ORDER BY _ingested_at_utc DESC, _extraction_date DESC
+    ) = 1
 )
 SELECT
     ano_mes,
@@ -53,16 +53,16 @@ SELECT
     sigla_uf,
     ipca_variacao_mensal_pct,
     SHA2(
-        CONCAT_WS(
-            '||',
-            ano_mes,
-            codigo_localidade_ibge,
-            COALESCE(sigla_uf, ''),
-            COALESCE(CAST(ipca_variacao_mensal_pct AS STRING), '')
+        TO_JSON(
+            NAMED_STRUCT(
+                'ano_mes', ano_mes,
+                'codigo_localidade_ibge', codigo_localidade_ibge,
+                'sigla_uf', sigla_uf,
+                'ipca_variacao_mensal_pct', ipca_variacao_mensal_pct
+            )
         ),
         256
     ) AS _record_hash,
     _run_id AS _last_run_id,
     CURRENT_TIMESTAMP() AS _silver_updated_at
 FROM dedup
-WHERE _rn = 1

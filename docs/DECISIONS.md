@@ -218,6 +218,21 @@ $$\text{Janela de Lookback} \ge \text{Cadência de Publicação da Fonte} + \tex
 - **Consequências:** Zero *write amplification* na Silver, trilha completa de mudanças via `table_changes()`, e eliminação de tráfego HTTP redundante para *Reference Data* mantendo `load_mode=full` como escape hatch.
 
 ---
+
+### ADR-018: Tipos Complexos (`STRUCT`, `NAMED_STRUCT`, `VARIANT`) vs. *Flattening* nas Camadas + `QUALIFY` Nativo (`E11`)
+- **Status:** Aceito (`2026-12-15`)
+- **Contexto:** Na camada Bronze, os JSONs brutos das APIs são ingeridos como `STRUCT`/`ARRAY` aninhados em até 4 níveis (`dimConvenio.*`, `orgao.orgaoMaximo.*`, `microrregiao.mesorregiao.UF.regiao.*`). Surgiu a dúvida arquitetural sobre usar `STRUCT` nativo do Spark também na saída das camadas Silver/Gold e no cálculo do `_record_hash`.
+- **Decisão:**
+  1. **Bronze → Silver (Leitura Aninhada, Saída Plana + `NAMED_STRUCT` no Hash CDC):**
+     - A Silver já consome `STRUCT`/`ARRAY` na leitura (`01_convenios.sql`, `03_ibge_localidades_pop.sql`, `04_ibge_ipca_regional.sql`), mas mantém **colunas de negócio planas** na saída para evitar *breaking changes* de schema, simplificar chaves de `MERGE INTO` e `CLUSTER BY`, e alimentar diretamente a Gold.
+     - O cálculo de `_record_hash` em todas as 6 tabelas Silver passa a usar **`SHA2(TO_JSON(NAMED_STRUCT(...)), 256)`**, substituindo `CONCAT_WS('||', ...)`: elimina risco de colisão por delimitador, diferencia `NULL` de string vazia (`''`) e reduz verbosidade de `COALESCE(CAST(...))`.
+  2. **Gold (100% Plana para AI/BI & Genie):** O Star Schema e os Data Marts permanecem planos com `COMMENT ON COLUMN` porque **Databricks AI/BI Dashboards** e **Genie** operam melhor sobre colunas escalares.
+  3. **`QUALIFY ROW_NUMBER() OVER (...) = 1`:** Adotado nas deduplicações Silver (`01..06`) e Gold (`04_dim_macro_mensal.sql`), eliminando CTEs e colunas `_rn` redundantes.
+  4. **Roadmap (`VARIANT`):** O padrão atual `FROM_JSON(TO_JSON(s.serie), 'MAP<STRING,STRING>')` nas séries dinâmicas do IBGE poderá evoluir para o tipo nativo **`VARIANT`** (Databricks DBR 15.3+ / Serverless) na Fase 2 caso surjam novas APIs com alta variabilidade de schema.
+- **Alternativas Consideradas:** Aninhar sub-atributos (`convenente`, `orgao`) em `STRUCT`s na saída da Silver — descartado por exigir recriação de `silver.convenios` (`DROP TABLE` + recarga) e refatoração de Gold/Gates sem ganho analítico imediato.
+- **Consequências:** Hash CDC mais robusto e sem colisões, SQLs mais concisos e idiomáticos para Databricks Photon, com zero impacto no schema publicado para o BI.
+
+---
 ---
 
 # PARTE 2 — Guia de Arguição Técnica (12 Perguntas Difíceis de Banca)
