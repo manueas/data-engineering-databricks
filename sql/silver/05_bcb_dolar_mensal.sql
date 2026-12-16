@@ -8,13 +8,13 @@ WITH daily_dedup AS (
             TRY_CAST(valor AS DECIMAL(18, 4)),
             TRY_CAST(REPLACE(TRIM(CAST(valor AS STRING)), ',', '.') AS DECIMAL(18, 4))
         ) AS taxa_ptax_venda,
-        _run_id,
-        ROW_NUMBER() OVER (
-            PARTITION BY TRIM(CAST(data AS STRING))
-            ORDER BY _ingested_at_utc DESC, _extraction_date DESC
-        ) AS _rn
+        _run_id
     FROM IDENTIFIER(:catalog || '.' || :schema_bronze || '.bcb_ptax')
     WHERE data IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY TRIM(CAST(data AS STRING))
+        ORDER BY _ingested_at_utc DESC, _extraction_date DESC
+    ) = 1
 ),
 monthly AS (
     SELECT
@@ -25,8 +25,7 @@ monthly AS (
         COUNT(*) AS qtd_dias_uteis,
         MAX(_run_id) AS _last_run_id
     FROM daily_dedup
-    WHERE _rn = 1
-      AND data_cotacao IS NOT NULL
+    WHERE data_cotacao IS NOT NULL
       AND taxa_ptax_venda IS NOT NULL
     GROUP BY DATE_FORMAT(data_cotacao, 'yyyy-MM')
 )
@@ -37,13 +36,14 @@ SELECT
     ptax_max_mensal,
     qtd_dias_uteis,
     SHA2(
-        CONCAT_WS(
-            '||',
-            ano_mes,
-            COALESCE(CAST(ptax_media_mensal AS STRING), ''),
-            COALESCE(CAST(ptax_min_mensal AS STRING), ''),
-            COALESCE(CAST(ptax_max_mensal AS STRING), ''),
-            COALESCE(CAST(qtd_dias_uteis AS STRING), '')
+        TO_JSON(
+            NAMED_STRUCT(
+                'ano_mes', ano_mes,
+                'ptax_media_mensal', ptax_media_mensal,
+                'ptax_min_mensal', ptax_min_mensal,
+                'ptax_max_mensal', ptax_max_mensal,
+                'qtd_dias_uteis', qtd_dias_uteis
+            )
         ),
         256
     ) AS _record_hash,
