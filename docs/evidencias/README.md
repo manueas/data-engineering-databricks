@@ -1,6 +1,6 @@
 # Evidências Técnicas — Gov-BR Finanças Públicas & Macro Lakehouse
 
-Este diretório reúne as provas técnicas de execução, governança, tuning e visualização exigidas nos épicos **E06**, **E07** e **E08**.
+Este diretório reúne as provas técnicas de execução, governança, tuning e visualização do pipeline em produção no Databricks Free Edition.
 
 ## 1. Recursos Criados e Validados via CLI/API
 
@@ -11,13 +11,13 @@ Este diretório reúne as provas técnicas de execução, governança, tuning e 
   - Versões `132–142` (`13/12` → `29/12/2026`) visíveis no `Catalog Explorer → History` (`CREATE OR REPLACE TABLE`, `SET TBLPROPERTIES`, `CHANGE COLUMN`, `OPTIMIZE` com `clusterBy = ["sigla_uf", "ano_mes"]`, `LIQUID TAGGING`, `VACUUM`)
 - **Query Profile (Serverless Photon):**
   - `statement_id = 01f1f728-5453-11e2-bc87-f0c04ceb9c10`: `945 ms` wall-clock, `18 ms` task time, `39%` em Photon, `100%` cache hit, `0 bytes` spill to disk.
-- **Databricks AI/BI Dashboard (`T7.1`):**
+- **Databricks AI/BI Dashboard:**
   - `dashboard_id = 01f1f7085ea61e528bc54667bc79c9a8` (`Finanças Públicas` — 6 páginas: 5 de negócio + 1 DataOps)
-- **Databricks SQL Alerts (`T7.2` — Alerts v2, agendamento `06:30 BRT`):**
+- **Databricks SQL Alerts (Alerts v2, agendamento `06:30 BRT`):**
   - `[Gov-BR Lakehouse] Falha na Execução do Pipeline` (`alert_id = 4072924280311587` sobre `gov_br_lakehouse.ops.pipeline_run_audit`)
   - `[Gov-BR Lakehouse] Falha Crítica de Data Quality (WAP)` (`alert_id = 4072924280311588` sobre `gov_br_lakehouse.ops.data_quality_history`)
 
-## 2. Evidências Salvas (`T7.3` e `T7.4`)
+## 2. Evidências Salvas
 
 - [x] `01_workflow_dag_11_tasks.jpg` — DAG visual de 11 tarefas
 - [x] `01_workflow_run_timeline.png` — *Job Run Timeline* das 11 tarefas

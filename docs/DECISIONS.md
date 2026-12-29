@@ -1,14 +1,11 @@
-# Decisões de Arquitetura (ADRs) & Guia de Arguição Técnica
+# Decisões de Arquitetura (ADRs) & Roadmap
 
-**Projeto:** Gov-BR Finanças Públicas & Macro Lakehouse — Pipeline End-to-End no Databricks Free Edition (Nível Pleno+)
+**Projeto:** Gov-BR Finanças Públicas & Macro Lakehouse — Pipeline End-to-End no Databricks Free Edition
 **Fundamentação Teórica:** *Fundamentals of Data Engineering* (Reis & Housley), *The Big Book of Data Engineering 2nd Ed.* (Databricks), *DAMA-DMBOK 2nd Ed.*, *Spark: The Definitive Guide* (Chambers & Zaharia) e engenharia de software orientada a objetos (SOLID, *Clean Architecture*, programação defensiva).
-
-> [!TIP]
-> **Como usar este documento:** A **Parte 1** documenta formalmente cada decisão arquitetural no formato **ADR** (*Contexto, Decisão, Alternativas, Fundamentação e Consequências*) — pronta para ser versionada em `docs/DECISIONS.md`. A **Parte 2** consolida as perguntas mais prováveis em uma **arguição técnica de banca** com respostas objetivas e argumentos de trade-off.
 
 ---
 
-# PARTE 1 — Registro de Decisões de Arquitetura (ADRs 001–013)
+# Registro de Decisões de Arquitetura (ADRs 001–018)
 
 ## ADR-001: Foco 100% Nativo em Databricks Free Edition (Serverless + Unity Catalog + Delta Lake)
 - **Contexto:** O projeto anterior (`gov-br-convenios-pipeline`) mantinha uma arquitetura híbrida (Databricks + PySpark local via `run.sh` + Java 17 + Parquet local). O novo desafio (`FT03 – Tiller Petrobras`) exige entrega nativa no **Databricks Free Edition Serverless**, com governança em 3 níveis no **Unity Catalog**, tabelas Delta gerenciadas, otimização Delta, Time Travel e Databricks Workflows.
@@ -235,149 +232,10 @@ $$\text{Janela de Lookback} \ge \text{Cadência de Publicação da Fonte} + \tex
 ---
 ---
 
-# PARTE 2 — Guia de Arguição Técnica (12 Perguntas Difíceis de Banca)
 
-Use esta seção como roteiro de estudo para defender cada escolha com postura de **Engenheiro(a) de Dados & Software Sênior**:
+# Evolução Natural do Projeto (Roadmap Fases 2 e 3)
 
-### 1. *"Por que você escolheu essas 6 fontes/endpoints em vez de uma única API simples como Open-Meteo?"*
-> **Resposta:** Uma API simples atenderia o requisito mínimo, mas evoluir para **3 domínios (CGU + IBGE + BCB)** permite demonstrar desafios reais de Engenharia de Dados em produção: autenticação segura via Databricks Secrets (`chave-api-dados`), **dois modelos distintos de paginação** (numérica na CGU e OData `$top`/`$skip` no BCB Olinda), **fatiamento temporal obrigatório** (limite de 1 mês na CGU e 12 períodos no IBGE), **aninhamento de 4–5 níveis** com triplo `EXPLODE` + `MAP` e cruzamento de múltiplos fatos (Convênios vs. Emendas) com dimensões geodemográficas e macroeconômicas.
-
-### 2. *"Como seu pipeline se comporta se uma API retornar um código HTTP inesperado que você não mapeou — por exemplo, 418, 499, 522 ou 999 — ou um 200 OK com HTML de erro?"*
-> **Resposta:** Implementamos uma política determinística em `http_policy.py` com **mapeamento explícito + catch-all por faixa (1xx–5xx e exóticos)**. Códigos CDN/proxy como `520`–`530` e `5xx` não mapeados sofrem retry limitado com backoff exponencial + jitter e alimentam o **Circuit Breaker** por host (evitando travar o job Serverless). Qualquer `4xx` não mapeado (`418`, `499`) ou código exótico (`999`) **nunca entra em retry infinito** — falha rápido (*Fail-Fast*) lançando `APIUnexpectedStatusError` com log estruturado e URL sanitizada. Já um `200 OK` com página HTML de WAF/manutenção é interceptado pelo `PayloadGuard` e tratado como falha transitória elegível a retry.
-
-### 3. *"Por que você dividiu a configuração entre arquivos JSON (`config/apis/*.json`) e Databricks Widgets em vez de usar só um dos dois?"*
-> **Resposta:** Pela separação entre **configuração estrutural** e **parâmetros de execução**. Metadados estáticos da API (URLs, paginação, chunking, rate limit, timeouts, flags de fallback) pertencem a **Config-as-Code (`config/apis/*.json`)** — versionáveis em Git e revisáveis em PR, sem poluir a UI do notebook com 30+ widgets. Já parâmetros dinâmicos (`catalog`, `start_date`, `end_date`, `load_mode`, `entities`, `run_id`) pertencem a **`dbutils.widgets` + Workflow `job_parameters`**, permitindo backfills e agendamentos sem alterar código. E credenciais ficam isoladas em **Databricks Secrets**, nunca em JSON nem em widget texto-plano.
-
-### 4. *"Por que você usou `_metadata.file_path` na camada Bronze em vez da função clássica `input_file_name()`?"*
-> **Resposta:** Porque no **Databricks Free Edition (Serverless + Unity Catalog)**, `input_file_name()` foi depreciada e não é suportada em modos de acesso compartilhado/Serverless. A coluna oculta `_metadata.file_path` é o padrão nativo moderno do Spark 3.5+ / Unity Catalog para capturar a linhagem exata do arquivo no Volume sem quebrar em Serverless.
-
-### 5. *"O que acontece se a API da CGU mandar um registro JSON malformado no meio de um lote? Você perde o dado ou derruba tudo?"*
-> **Resposta:** Nem um nem outro silenciosamente. Na Bronze usamos `columnNameOfCorruptRecord="_corrupt_record"`. Registros válidos seguem normalmente para a tabela Delta Bronze, enquanto registros corrompidos são redirecionados para uma **tabela de quarentena (`bronze._quarantine_corrupt_records`)** com `_run_id` e `_source_file` — o padrão *Dead-Letter / Quarantine* recomendado no *Big Book of Data Engineering*. Assim preservamos auditabilidade sem mascarar erros com `DROPMALFORMED`.
-
-### 6. *"Como você garante idempotência na camada Silver e por que colocou `_record_hash` no `MERGE INTO`?"*
-> **Resposta:** A Silver executa **`MERGE INTO`** pela chave de negócio da entidade (ex.: `id_convenio`), então reexecutar o pipeline 2x ou 10x para a mesma janela jamais gera duplicatas. O `_record_hash` (SHA-256 das colunas de negócio) entra na cláusula `WHEN MATCHED AND target._record_hash <> source._record_hash THEN UPDATE`: isso evita *write amplification* — se o registro não mudou na origem, o Delta Lake **não reescreve** o arquivo Parquet nem cria transações desnecessárias no `_delta_log`.
-
-### 7. *"Por que criar Star Schema (`dim_*` + `fct_*`) E ainda 3 Data Marts na Gold? Isso não é redundância?"*
-> **Resposta:** São propósitos complementares da camada de Serving. O **Star Schema** fornece a modelagem dimensional normalizada, reutilizável e governada para exploração *ad-hoc* e *drill-down* (inclusive cruzando `fct_convenios` e `fct_emendas` via dimensões conformadas `dim_geografia` e `dim_tempo`). Já os **3 Data Marts pré-agregados** blindam o BI contra dois erros clássicos de analistas: somar `populacao_uf` duplicada (problema de *fan-out*) e tirar média simples de `taxa_execucao_pct` em vez da média ponderada (`SUM(valor_liberado) / SUM(valor_global)`).
-
-### 8. *"Como funciona o padrão Write-Audit-Publish (WAP) na sua camada Gold?"*
-> **Resposta:** Em vez de sobrescrever a tabela Gold diretamente e validar depois, o notebook `04` escreve o resultado em **tabelas de staging (`gold_staging.*`)**. O notebook `05` executa o `DataQualityEngine` sobre o staging (checando schema, nulos, unicidade, intervalos, domínio e **integridade referencial** entre Fato e Dimensão), grava o histórico de regras na tabela Delta `ops.data_quality_history` para auditoria e **somente se 100% das regras `ERROR` passarem** promove os dados para a Gold oficial. Se falhar, o consumidor final nunca vê dado corrompido.
-
-### 9. *"Qual a diferença entre `OPTIMIZE`, `ZORDER`/`CLUSTER BY` e `VACUUM` no Delta Lake, e por que manter 168 horas no `VACUUM`?"*
-> **Resposta:**
-> - **`OPTIMIZE`** compacta múltiplos arquivos pequenos (*small files*) em arquivos maiores otimizados para leitura (bin-packing).
-> - **`CLUSTER BY` (Liquid Clustering) / `ZORDER BY`** colocaliza dados relacionados nos mesmos arquivos para maximizar o *data skipping* (min/max stats no `_delta_log`), lendo muito menos bytes nas queries de BI.
-> - **`VACUUM`** remove fisicamente arquivos obsoletos que não são mais referenciados pela versão atual. Mantemos a retenção padrão de **168 horas (7 dias)** porque rodar `VACUUM` com retenção zero destruiria o histórico recente de **Time Travel (`VERSION AS OF`)** e poderia derrubar leitores concorrentes.
-
-### 10. *"Como o Time Travel ajuda na prática em um cenário real de produção?"*
-> **Resposta:** Em três frentes: (1) **Auditoria e reprodutibilidade** (consultar exatamente qual era o estado dos convênios antes de uma atualização da CGU usando `SELECT ... VERSION AS OF N`); (2) **Rollback instantâneo (`RESTORE TABLE ... TO VERSION AS OF N`)** caso uma regra de negócio com bug seja publicada; e (3) **Debugging de cargas incrementais**, comparando a versão anterior e a atual após um `MERGE INTO`.
-
-### 11. *"Por que você descartou a execução local com PySpark que existia no projeto anterior?"*
-> **Resposta:** Foi uma decisão consciente de engenharia para eliminar complexidade acidental. O novo desafio tem foco 100% em **Databricks Free Edition Serverless + Unity Catalog + Delta Lake**. Manter adaptadores de Parquet local + Java 17 adicionaria código morto que nem sequer testa `MERGE INTO`, Unity Catalog Volumes, `OPTIMIZE`, `VACUUM` ou `COMMENT ON COLUMN`. Em contrapartida, mantivemos a lógica de software desacoplada em `src/` para que toda a suíte `pytest` (resiliência HTTP, catch-all de status, paginação anti-loop, config JSON/Widgets e regras DQ) rode em < 2 segundos localmente e no GitHub Actions.
-
-### 12. *"Por que Batch D-1 e não Streaming (Structured Streaming / Kafka)?"*
-> **Resposta:** Seguindo o princípio de adequação ao caso de uso (*Fundamentals of Data Engineering*): as APIs governamentais envolvidas (CGU, IBGE IPCA, BCB PTAX/Focus) têm cadência diária ou mensal e não oferecem *push/CDC* em tempo real. Um pipeline **Batch D-1 idempotente** orquestrado via Databricks Workflows entrega o SLA exato do negócio com menor custo operacional, menor complexidade e maior auditabilidade.
-
-### 13. *"Como você monitora esse pipeline rodando sozinho todo dia? Como saberia se uma API começou a degradar ou se o volume de dados caiu pela metade silenciosamente?"*
-> **Resposta:** Implementamos os **5 pilares conceituais de Data Observability** (*Freshness, Volume, Schema, Quality e Lineage/SLA*) **consolidados em 4 tabelas Delta** no schema `ops` do Unity Catalog (`ops.pipeline_run_audit`, `ops.layer_step_metrics`, `ops.api_call_telemetry` e `ops.data_quality_history`), alimentadas pelo `ObservabilityContext` e consolidadas na task final com **`run_if: "ALL_DONE"`** (que registra inclusive execuções que falharam). O `VolumeAnomalyDetector` compara o volume diário com a média móvel dos últimos 7 runs (`volume_delta_pct`), a telemetria HTTP rastreia latência, `429`/`5xx`, códigos não mapeados e *Circuit Breaker*, e tudo alimenta **Databricks SQL Alerts**, notificações do Workflow e a aba **DataOps do AI/BI Dashboard**.
-
-### 14. *"Como você garante que uma alteração de código ou um vazamento de chave não quebre o pipeline agendado no Databricks?"*
-> **Resposta:** Aplicamos **Shift-Left Security + CI/CD Autônomo**. Localmente, `.pre-commit-config.yaml` bloqueia segredos (`gitleaks`), JSONs inválidos, arquivos > 1 MB e erros de lint (`ruff`) antes do commit. No GitHub Actions, todo PR passa por 3 jobs obrigatórios (`ci.yml`): validação de contratos JSON/SQL + Ruff, análise de segurança (`gitleaks` + `bandit` SAST + `pip-audit` SCA) e `pytest` exigindo **cobertura >= 80%** em `src/`. Somente após merge na `main` protegida, o `cd-databricks.yml` sincroniza automaticamente o Git Folder no Databricks via CLI com credenciais isoladas em GitHub Secrets.
-
-### 15. *"Por que vocês usam janelas de lookback diferentes por fonte (`D-7`, `D-14`, `M-2`) em vez de `D-1` fixo? Como lidam com dados de baixa frequência como Censo e Municípios?"*
-> **Resposta:** Porque a janela de extração deve refletir a **volatilidade e latência da fonte**, não a cadência do agendador (`Lookback >= Cadência + Late-Arriving + Retificação`). `D-1` puro perderia convênios lançados com 2–5 dias úteis de atraso no SIAFI, boletins semanais do Focus (segundas-feiras) e o IPCA mensal publicado por volta do dia 10. Já para dados quase estáticos (`ibge_municipios` e Censo 2022 `ibge_populacao`), aplicamos **Cadence Guard (TTL)** via `refresh_cadence_days` (`30d` e `90d`) em `config/apis/ibge.json`: no modo incremental o pipeline pula chamadas HTTP e mantém Bronze/Silver intactas, enquanto `load_mode=full` força atualização quando necessário.
-
-### 16. *"Como funciona o CDC nesse projeto se as APIs governamentais não têm log transacional? Por que SCD Type 1 + Delta CDF em vez de SCD Type 2?"*
-> **Resposta:** Aplicamos **CDC em 2 níveis**. Na borda externa (sem WAL/Binlog), fazemos *State-Based / Hash-Diff CDC*: a janela deslizante re-extrai registros recentes e o `MERGE INTO` na Silver compara `_record_hash` (SHA-256), escrevendo apenas o que mudou. Internamente, todas as tabelas Silver têm **Delta Change Data Feed (`enableChangeDataFeed = true`)** com retenção de 30 dias, permitindo consumir `insert`/`update_preimage`/`update_postimage` via `table_changes()`. Optamos por **SCD Type 1 + Delta CDF** porque o BI fiscal precisa do saldo oficial vigente sem risco de duplicidade em joins temporais, preservando a auditoria recente de alterações via CDF/Time Travel.
-
----
----
-
-# PARTE 3 — Performance & Tuning na UI do Databricks (Roteiro de Evidências para a Banca)
-
-> [!IMPORTANT]
-> **Detalhe Sênior de Databricks Serverless:** Em compute Serverless, a análise de performance é feita prioritariamente pelo **Query Profile** (acessível em *Query History*, *Notebook Execution Details* e *SQL Warehouse*) + **Job Run Timeline** + **Catalog Explorer (Details & History)** — e não apenas pela Spark UI clássica de clusters gerenciados. Saber apontar isso na arguição demonstra domínio real da plataforma.
-
-### O que inspecionar, otimizar e printar na UI do Databricks
-
-| Tela na UI do Databricks | Métrica / Operador a Analisar | O que Validar & Como Defender na Banca |
-| :--- | :--- | :--- |
-| **Query Profile** *(Notebook → See Performance / SQL Query History)* | **Photon Vectorized Execution** (`PhotonScan`, `PhotonHashAggregate`) | Confirmar que as agregações da Gold e os `MERGE INTO` rodam acelerados em **Photon** (C++ vetorizado), sem *fallback* desnecessário para JVM/Python UDFs. |
-| **Query Profile** *(Operador `Scan`)* | **Files Pruned / Data Skipping** | Comparar leitura **antes e depois** de `OPTIMIZE` + **Liquid Clustering (`CLUSTER BY (ano_mes, sigla_uf)`)** ao filtrar `WHERE sigla_uf = 'SP' AND ano_mes = '202501'`, comprovando redução de arquivos lidos. |
-| **Query Profile** *(Operadores de Join)* | **`BroadcastHashJoin` vs. `SortMergeJoin`** | Verificar se dimensões pequenas (`dim_geografia`, `dim_tempo`, `dim_macro_mensal`) estão sendo automaticamente promovidas a **Broadcast Join** (AQE — *Adaptive Query Execution*), eliminando *shuffle* pesado na rede. |
-| **Query Profile** *(Métricas de Memória/Shuffle)* | **Shuffle Read/Write & Spill to Disk** | Confirmar **0 bytes de *Spill to Disk*** e ausência de *Data Skew* crítico (ex.: concentração de registros em SP/MG no `GROUP BY` ou `JOIN`). |
-| **Catalog Explorer → Tabela → Details / History** | **`numFiles`, `sizeInBytes`, `operationMetrics`** | Mostrar o antes/depois do `OPTIMIZE` (redução de *small files*) e o `operationMetrics` do `MERGE INTO` (`numTargetRowsInserted`, `numTargetRowsUpdated` = 0 na 2ª execução idempotente). |
-| **Workflows → Job Runs → Matrix & Timeline** | **Duração por Task, Bottlenecks e Cold Start** | Mostrar o gráfico de linha do tempo comprovando que os **Inter-Task Gates** rodam em poucos segundos, que o bloco `environments` eliminou overhead de `%pip install` e que o job tem histórico contínuo de execuções verdes. |
-
----
----
-
-# PARTE 4 — Prompts Prontos para Databricks AI/BI Dashboard & Genie Space
-
-> [!TIP]
-> **Por que a IA do Databricks funciona tão bem neste projeto?** Porque na camada Gold aplicamos **`COMMENT ON TABLE`** e **`ALTER TABLE ... ALTER COLUMN ... COMMENT`** no Unity Catalog. O **Databricks AI/BI Assistant** e o **Genie** consomem diretamente esses metadados para gerar SQL correto e evitar erros semânticos.
-
-### Prompt 1 — Visão Executiva (KPIs & Tendência Mensal)
-```text
-Usando a tabela gold.fct_convenios com junção a gold.dim_geografia (para nome_regiao), crie uma página executiva de Finanças Públicas contendo:
-1. Quatro KPIs (Counters): Valor Global Total (BRL), Valor Global Total (USD), Taxa de Execução Ponderada (calcule SUM(valor_liberado_brl) / NULLIF(SUM(valor_global_brl), 0) * 100, NUNCA média simples) e Total de Contrapartida Local (BRL) via valor_contrapartida_brl.
-2. Um gráfico de barras e linha combinados por ano_mes mostrando Valor Global vs. Valor Liberado (barras) e Taxa de Execução Ponderada % (linha).
-3. Filtros globais de página para ano (derivado de ano_mes), nome_regiao e sigla_uf.
-Formate valores monetários em R$ / US$ e percentuais com 2 casas decimais.
-```
-
-### Prompt 2 — Equidade Regional *Per Capita* (Volume Absoluto vs. Equidade)
-```text
-Usando a tabela gold.mart_equidade_regional_uf (e NÃO a tabela fato para evitar duplicação de população), crie duas visualizações lado a lado:
-1. Ranking horizontal (Top 10 UFs) por Valor Global Absoluto (total_convenios_brl).
-2. Ranking horizontal (Top 10 UFs) por Valor Per Capita (calcule SUM(total_convenios_brl) / MAX(populacao_uf_censo_2022)).
-Adicione um gráfico de dispersão (Scatter Plot) comparando populacao_uf_censo_2022 no eixo X, total_convenios_brl no eixo Y e cor por nome_regiao, para evidenciar distorções entre volume absoluto e equidade per capita.
-```
-
-### Prompt 3 — Gargalos de Execução & Erosão Inflacionária por Ministério
-```text
-Usando a tabela gold.mart_gargalos_execucao_orgao, construa um painel de diagnóstico de gargalos:
-1. Gráfico de barras empilhadas dos Top 10 Ministérios (nome_orgao_maximo) ordenados por Saldo Pendente de Liberação (BRL), destacando a quantidade de convênios parados (0% liberado).
-2. Tabela executiva com formatação condicional destacando: Ministério, Tipo de Instrumento Jurídico, Qtd Convênios Parados, Saldo Pendente (BRL), Taxa de Execução Ponderada (%) e Erosão Inflacionária Mensal Estimada (BRL).
-3. Gráfico de rosca/barras comparando Taxa de Execução Ponderada por tipo_instrumento.
-```
-
-### Prompt 4 — Convênios vs. Emendas Parlamentares por Função de Governo
-```text
-Usando a tabela gold.mart_convenios_vs_emendas_funcao, crie uma visualização comparativa entre Convênios Federais e Emendas Parlamentares:
-1. Gráfico de barras agrupadas por tema_funcao (Top 10 por volume total: total_global_convenios_brl + total_empenhado_emendas_brl) comparando Valor Alocado em Convênios (total_global_convenios_brl) vs. Valor Empenhado em Emendas (total_empenhado_emendas_brl).
-2. Gráfico de barras comparando Taxa de Execução de Convênios (SUM(total_liberado_convenios_brl) / NULLIF(SUM(total_global_convenios_brl), 0) * 100) vs. Taxa de Pagamento de Emendas (SUM(total_pago_emendas_brl) / NULLIF(SUM(total_empenhado_emendas_brl), 0) * 100) por nome_regiao, incluindo filtro para tipo_escopo_geografico (isolando UFs vs. Nacional/Exterior).
-```
-
-### Prompt 5 — Contexto Macroeconômico: IPCA Realizado vs. Expectativa Focus & Câmbio
-```text
-Usando a tabela gold.dim_macro_mensal, crie um painel macroeconômico:
-1. Gráfico de linhas temporais por ano_mes comparando IPCA Mensal Realizado médio (ipca_mensal_pct) vs. Expectativa Mediana do Mercado (focus_ipca_mediana_pct), destacando o desvio_focus_ipca_pp.
-2. Gráfico de linha da evolução do Dólar PTAX médio mensal (ptax_media_mensal).
-3. Gráfico de barras/pizza mostrando a cobertura estatística da coluna origem_ipca (REGIONAL_UF vs. NACIONAL_FALLBACK vs. INDISPONIVEL para meses futuros de projeção Focus) para transparência metodológica.
-```
-
-### Prompt 6 — Painel de DataOps & Observabilidade (5 Pilares em 4 Tabelas `ops.*` — Diferencial na Banca!)
-```text
-Usando as tabelas ops.pipeline_run_audit, ops.layer_step_metrics, ops.api_call_telemetry e ops.data_quality_history, crie uma aba técnica de Observabilidade do Pipeline contendo:
-1. KPIs (ops.pipeline_run_audit): Total de Execuções, Taxa de Sucesso (%), Conformidade de SLA (%) via sla_compliant, Duração Média (duration_seconds) e Última Execução Bem-Sucedida.
-2. Gráfico de linhas temporais (ops.layer_step_metrics) mostrando volume processado por camada (Bronze/Silver/Gold), registros inseridos vs. atualizados no MERGE INTO e variação de registros ((rows_out - rows_in) / NULLIF(rows_in, 0) * 100).
-3. Gráfico de barras/linhas (ops.api_call_telemetry) mostrando latência média (avg_latency_ms), quantidade de retries (retry_count), erros 429/5xx e eventos de is_stale_fallback por API (entity).
-4. Tabela de saúde de qualidade (ops.data_quality_history) listando a taxa de aprovação por gate_name e eventuais regras reprovadas (passed = FALSE, severity IN ('CRITICAL', 'ERROR')) nas últimas 15 execuções.
-```
-
-### Instruções Semânticas para o Databricks Genie Space (Opcional)
-> Ao configurar um **Genie Space** sobre o schema `gold`, adicione nas *General Instructions*:
-> - *"Para perguntas sobre taxa de execução, use SEMPRE média ponderada `SUM(valor_liberado_brl) / NULLIF(SUM(valor_global_brl), 0)`, nunca `AVG(taxa_execucao_pct)`."*
-> - *"Para perguntas per capita por UF/Região, consulte `gold.mart_equidade_regional_uf` e nunca some `populacao_censo_2022` diretamente em `gold.fct_convenios`."*
-> - *"Emendas com `sigla_uf` em `('BR', 'EX', 'RG', 'NI')` representam abrangência Nacional, Exterior, Regional ou Não Informada conforme `tipo_escopo_geografico`."*
-
----
----
-
-# PARTE 5 — Evolução Natural do Projeto (Roadmap Fases 2 e 3)
-
-Quando a banca perguntar *"Como você evoluiria este projeto para um ambiente corporativo em larga escala?"*, apresente esta trilha evolutiva concreta:
+Trilha evolutiva planejada para operação corporativa em larga escala:
 
 | Fase | Pilar | Evolução Proposta | Benefício Corporativo |
 | :--- | :--- | :--- | :--- |

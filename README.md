@@ -3,7 +3,7 @@
 Pipeline de Engenharia de Dados *end-to-end*, resiliente, idempotente e governado no **Databricks Free Edition** (Serverless, Unity Catalog, Delta Lake e Workflows), integrando transferências fiscais federais com indicadores geodemográficos e macroeconômicos do Brasil.
 
 > **Repositório GitHub (Público):** https://github.com/manueas/data-engineering-databricks
-> **Status do Projeto:** Pipeline completo em produção no Databricks Free Edition (Épicos **E01–E07 e E09–E11 concluídos**; workflow diário `gov-br-lakehouse-daily-pipeline` ativo e `UNPAUSED` às `06h00 BRT`; última execução validada em `29/12/2026` com `11/11` tasks verdes; entrega oficial prevista para `30/12/2026 - 12h`).
+> **Status do Projeto:** Pipeline completo em produção no Databricks Free Edition (workflow diário `gov-br-lakehouse-daily-pipeline` ativo e `UNPAUSED` às `06h00 BRT`; última execução validada em `29/12/2026` com `11/11` tasks verdes).
 
 ---
 
@@ -126,13 +126,9 @@ data-engineering-databricks/
 │       └── cd-databricks.yml           # Sync automático do Databricks Git Folder na main
 ├── config/apis/                        # Config-as-Code por domínio (cgu.json, ibge.json, bcb.json)
 ├── docs/
-│   ├── evidencias/                     # 13+ prints auditados (DAG, Query Profile, Time Travel, AI/BI, Alerts)
-│   ├── CHECKLIST_EDITAL_SENIORIDADE.md # Auditoria 1:1 contra o Edital, análise de senioridade e entregáveis
+│   ├── evidencias/                     # 13 prints auditados (DAG, Query Profile, Time Travel, AI/BI, Alerts)
 │   ├── DATA_SYSTEM_DESIGN.md           # Requisitos, volumetria, contratos, cadência/CDC e runbook
-│   ├── DECISIONS.md                    # 18 ADRs + Guia de Arguição Técnica (16 perguntas)
-│   ├── LESSONS_LEARNED.md              # Descobertas reais de APIs, Serverless e Databricks CLI
-│   ├── PLANO_EXECUCAO_EPICOS_TASKS.md  # Backlog incremental (E01–E11)
-│   └── PLANO_IMPLEMENTACAO.md          # Arquitetura detalhada e modelagem
+│   └── DECISIONS.md                    # Registro de Decisões de Arquitetura (ADRs 001–018) e Roadmap
 ├── notebooks/                          # Notebooks finos Serverless (00..07, 99_gate_validator, _common)
 ├── sql/
 │   ├── silver/                         # 6 scripts SQL parametrizados (MERGE INTO + LGPD)
@@ -161,44 +157,29 @@ data-engineering-databricks/
 
 ---
 
-## 7. Guia Rápido de Execução (Secrets, Workflow & AI/BI)
+## 7. Guia Rápido de Execução (100% Databricks Free Edition)
 
-### 7.1 Setup Local & Validação (CI Espelhado)
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements-dev.txt
-pre-commit install
+Todo o pipeline é executado **100% de forma nativa no Databricks Free Edition Serverless** (sem dependência de execução ou persistência local; lint, segurança e os 75 testes unitários rodam automaticamente no GitHub Actions a cada PR).
 
-ruff check .
-ruff format --check .
-pytest -q
-```
-
-### 7.2 Provisionamento no Databricks Free Edition
-1. **Databricks Secrets (via Databricks CLI, nunca em texto-plano):**
+1. **Conectar o Databricks Git Folder:** apontar o Git Folder do workspace para `https://github.com/manueas/data-engineering-databricks` na branch `main` (sincronizado automaticamente via `.github/workflows/cd-databricks.yml`).
+2. **Databricks Secrets (via Databricks CLI, nunca em texto-plano):**
    ```bash
    databricks secrets create-scope gov-br-lakehouse
    databricks secrets put-secret gov-br-lakehouse TRANSPARENCIA_API_KEY
    ```
-2. **Catálogo Unity Catalog:** o notebook `00_preflight_ops.py` cria automaticamente `gov_br_lakehouse` (ou usa o catálogo informado via widget `catalog`) e os schemas `landing`, `bronze`, `silver`, `gold_staging`, `gold` e `ops`.
-3. **Workflow DAG (11 Tarefas):** importar/atualizar `workflows/gov_br_lakehouse_job.json` apontando para o Databricks Git Folder na branch `main`. Parâmetros padrão:
+3. **Catálogo Unity Catalog:** o notebook `00_preflight_ops.py` cria automaticamente `gov_br_lakehouse` (ou usa o catálogo informado via widget `catalog`) e os schemas `landing`, `bronze`, `silver`, `gold_staging`, `gold` e `ops`.
+4. **Workflow DAG (11 Tarefas):** importar/atualizar `workflows/gov_br_lakehouse_job.json` apontando para o Databricks Git Folder na branch `main`. Parâmetros padrão:
    - `catalog`: `gov_br_lakehouse`
    - `start_date` / `end_date`: `AUTO` (janela móvel `D-7..D-1` com *Cadence Guard* TTL de 30d/90d para IBGE) ou `DD/MM/YYYY` para backfill
    - `load_mode`: `incremental` (ou `full`)
    - `entities`: `all` (ou lista separada por vírgula, ex.: `bcb_ptax,ibge_ipca`)
-4. **AI/BI Dashboard & SQL Alerts v2:** dashboard publicado sobre `gov_br_lakehouse.gold.*` e `gov_br_lakehouse.ops.*` (6 páginas: *Visão Executiva*, *Equidade Regional Per Capita*, *Gargalos de Execução*, *Convênios vs. Emendas*, *Contexto Macroeconômico* e *Painel de DataOps & Observabilidade*), monitorado por 2 alertas SQL agendados às `06:30 BRT`.
+5. **AI/BI Dashboard & SQL Alerts v2:** dashboard publicado sobre `gov_br_lakehouse.gold.*` e `gov_br_lakehouse.ops.*` (6 páginas: *Visão Executiva*, *Equidade Regional Per Capita*, *Gargalos de Execução*, *Convênios vs. Emendas*, *Contexto Macroeconômico* e *Painel de DataOps & Observabilidade*), monitorado por 2 alertas SQL agendados às `06:30 BRT`.
 
 ---
 
 ## 8. Documentação Técnica & Evidências
 
 - [Repositório Completo no GitHub](https://github.com/manueas/data-engineering-databricks) — código-fonte, notebooks, SQL, workflows, testes e evidências.
-- [Checklist do Edital & Análise de Senioridade](https://github.com/manueas/data-engineering-databricks/blob/main/docs/CHECKLIST_EDITAL_SENIORIDADE.md) — conformidade 1:1 com o edital, análise Júnior→Pleno→Sênior e auditoria de entregáveis.
-- [Plano de Implementação](https://github.com/manueas/data-engineering-databricks/blob/main/docs/PLANO_IMPLEMENTACAO.md) — arquitetura detalhada, matriz HTTP e modelagem.
 - [Data System Design](https://github.com/manueas/data-engineering-databricks/blob/main/docs/DATA_SYSTEM_DESIGN.md) — requisitos, volumetria, contratos, cadência/CDC e runbook operacional.
-- [Decisões de Arquitetura (ADRs 001–018) & Guia de Arguição](https://github.com/manueas/data-engineering-databricks/blob/main/docs/DECISIONS.md) — trade-offs técnicos e 16 perguntas de banca.
-- [Plano de Execução (Épicos & Tasks)](https://github.com/manueas/data-engineering-databricks/blob/main/docs/PLANO_EXECUCAO_EPICOS_TASKS.md) — backlog incremental (E01–E11).
-- [Lições Aprendidas](https://github.com/manueas/data-engineering-databricks/blob/main/docs/LESSONS_LEARNED.md) — descobertas reais de APIs, Serverless e Databricks CLI.
+- [Decisões de Arquitetura (ADRs 001–018)](https://github.com/manueas/data-engineering-databricks/blob/main/docs/DECISIONS.md) — trade-offs técnicos, governança e roadmap evolutivo.
 - [Índice de Evidências Auditadas](https://github.com/manueas/data-engineering-databricks/blob/main/docs/evidencias/README.md) — DAG de 11 tarefas, histórico de runs (`14/12` → `29/12`), Query Profile (`945 ms`, `0 bytes` spill, Photon), Delta History (`v132–v142`), AI/BI Dashboard (6 páginas) e SQL Alerts v2.
