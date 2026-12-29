@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+from datetime import date
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -116,3 +118,29 @@ def test_catalog_commenter_covers_all_gold_tables() -> None:
         q.startswith("ALTER TABLE workspace.gold.fct_convenios ALTER COLUMN id_convenio COMMENT")
         for q in sql_calls
     )
+
+
+def test_delta_manager_prune_landing_partitions_preserves_latest(tmp_path: Path) -> None:
+    settings = _make_settings()
+    manager = DeltaManager(MagicMock(), settings)
+
+    old_part = tmp_path / "ibge_municipios" / "ano=2025" / "mes=01" / "dia=01"
+    fresh_part = tmp_path / "ibge_municipios" / "ano=2025" / "mes=06" / "dia=01"
+    for p, dt in ((old_part, "2025-01-01"), (fresh_part, "2025-06-01")):
+        p.mkdir(parents=True, exist_ok=True)
+        (p / "data.json").write_text('[{"id": 1}]', encoding="utf-8")
+        (p / "_manifest.json").write_text(
+            json.dumps({"extraction_date": dt, "record_count": 1}),
+            encoding="utf-8",
+        )
+
+    removed = manager.prune_landing_partitions(
+        tmp_path, retention_days=90, reference_date=date(2026, 12, 29)
+    )
+    assert str(old_part) in removed
+    assert not old_part.exists()
+    # Even though fresh_part is >90 days old, it is the latest valid snapshot so it is preserved
+    assert fresh_part.exists()
+
+    with pytest.raises(ValueError, match=">= 7"):
+        manager.prune_landing_partitions(tmp_path, retention_days=3)

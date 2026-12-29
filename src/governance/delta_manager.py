@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+import shutil
 from dataclasses import dataclass
+from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 from src.bronze.ingestor import extract_latest_delta_version
 from src.config.settings import PipelineSettings, validate_sql_identifier
 from src.core.exceptions import StorageError
 from src.core.logger import get_logger
+from src.extractors.base import find_latest_valid_snapshot
 from src.observability.telemetry import ObservabilityContext
 from src.quality.rules import validate_table_fqn
 from src.transformers.sql_runner import SQLRunner
@@ -184,6 +188,7 @@ class DeltaManager:
         table_fqns: list[str],
         *,
         retention_hours: int | None = None,
+        ignore_missing: bool = False,
     ) -> None:
         """Run OPTIMIZE and VACUUM respecting the configured 30-day minimum retention."""
         retain = self._settings.retention_hours if retention_hours is None else retention_hours
@@ -193,8 +198,51 @@ class DeltaManager:
             )
         for raw_fqn in table_fqns:
             safe_fqn = validate_table_fqn(raw_fqn)
+            if ignore_missing and not self._spark.catalog.tableExists(safe_fqn):
+                continue
             self._spark.sql(f"OPTIMIZE {safe_fqn}")
             self._spark.sql(f"VACUUM {safe_fqn} RETAIN {int(retain)} HOURS")
+
+    def prune_landing_partitions(
+        self,
+        landing_root: Path | None = None,
+        *,
+        retention_days: int = 90,
+        reference_date: date | None = None,
+    ) -> list[str]:
+        """Remove Landing date partitions older than retention_days, keeping latest snapshot."""
+        if retention_days < 7:
+            raise ValueError(f"retention_days must be >= 7, got {retention_days}")
+        root = landing_root or Path(self._settings.landing_base_path())
+        if not root.is_dir():
+            return []
+
+        ref_date = reference_date or self._settings.end_date
+        cutoff = ref_date - timedelta(days=retention_days)
+        removed: list[str] = []
+
+        for entity_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+            latest_valid = find_latest_valid_snapshot(entity_dir)
+            latest_resolved = latest_valid.resolve() if latest_valid is not None else None
+            for part_dir in sorted(entity_dir.glob("ano=*/mes=*/dia=*")):
+                if not part_dir.is_dir():
+                    continue
+                if latest_resolved is not None and part_dir.resolve() == latest_resolved:
+                    continue
+                try:
+                    year = int(part_dir.parents[1].name.split("=", 1)[1])
+                    month = int(part_dir.parent.name.split("=", 1)[1])
+                    day = int(part_dir.name.split("=", 1)[1])
+                    part_date = date(year, month, day)
+                except (IndexError, ValueError):
+                    continue
+                if part_date < cutoff:
+                    shutil.rmtree(part_dir)
+                    removed.append(str(part_dir))
+                    for parent in (part_dir.parent, part_dir.parents[1]):
+                        if parent.is_dir() and not any(parent.iterdir()):
+                            parent.rmdir()
+        return removed
 
     def describe_history(self, table_fqn: str, *, limit: int = 20) -> list[dict[str, Any]]:
         """Return Delta commit history rows for Time Travel auditing."""
