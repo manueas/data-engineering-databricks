@@ -2,7 +2,7 @@
 
 Pipeline de Engenharia de Dados *end-to-end*, resiliente, idempotente e governado no **Databricks Free Edition** (Serverless, Unity Catalog, Delta Lake e Workflows), integrando transferências fiscais federais com indicadores geodemográficos e macroeconômicos do Brasil.
 
-> **Status do Projeto:** Pipeline completo em produção no Databricks Free Edition (Épicos **E01–E07 concluídos**; workflow diário `gov-br-lakehouse-daily-pipeline` ativo e `UNPAUSED` às `06h00 BRT`; entrega oficial prevista para `30/12/2026 - 12h`).
+> **Status do Projeto:** Pipeline completo em produção no Databricks Free Edition (Épicos **E01–E07 e E09–E11 concluídos**; workflow diário `gov-br-lakehouse-daily-pipeline` ativo e `UNPAUSED` às `06h00 BRT`; última execução validada em `29/12/2026` com `11/11` tasks verdes; entrega oficial prevista para `30/12/2026 - 12h`).
 
 ---
 
@@ -40,7 +40,7 @@ O projeto adota **governança em 3 níveis** (`gov_br_lakehouse.<schema>.<table>
 Os objetos são organizados em **6 schemas dedicados**:
 - `landing` — Unity Catalog Volume `/Volumes/gov_br_lakehouse/landing/raw_apis/<entidade>/ano=YYYY/mes=MM/dia=DD/` com JSONs brutos e `_manifest.json` atômico.
 - `bronze` — Tabelas Delta fiéis à origem com linhagem via `_metadata.file_path`, gravação idempotente (`replaceWhere`) e isolamento de falhas em `bronze._quarantine_corrupt_records`.
-- `silver` — Tabelas Delta normalizadas via `MERGE INTO` incremental + `_record_hash` SHA-256, `CLUSTER BY` (Liquid Clustering), mascaramento de CPF (LGPD) e tratamento de inversões/formatos mistos da origem.
+- `silver` — Tabelas Delta normalizadas via `MERGE INTO` incremental + `_record_hash` determinístico (`SHA2(TO_JSON(NAMED_STRUCT(...)), 256)`), Delta Change Data Feed (CDF), deduplicação `QUALIFY`, `CLUSTER BY` (Liquid Clustering), mascaramento de CPF (LGPD) e tratamento de inversões/formatos mistos da origem.
 - `gold_staging` — Área transitória de auditoria do padrão **Write-Audit-Publish (WAP)**.
 - `gold` — **Star Schema** governado + **3 Data Marts**, com `COMMENT ON TABLE`/`COLUMN`, `OPTIMIZE` e `VACUUM RETAIN 720 HOURS`.
 - `ops` — **4 tabelas Delta** de observabilidade e auditoria operacional.
@@ -125,11 +125,12 @@ data-engineering-databricks/
 │       └── cd-databricks.yml           # Sync automático do Databricks Git Folder na main
 ├── config/apis/                        # Config-as-Code por domínio (cgu.json, ibge.json, bcb.json)
 ├── docs/
-│   ├── evidencias/                     # 13 prints auditados (DAG, Query Profile, Time Travel, AI/BI, Alerts)
-│   ├── DATA_SYSTEM_DESIGN.md           # Requisitos, volumetria, contratos e runbook
-│   ├── DECISIONS.md                    # 15 ADRs + Guia de Arguição Técnica (12 perguntas)
+│   ├── evidencias/                     # 13+ prints auditados (DAG, Query Profile, Time Travel, AI/BI, Alerts)
+│   ├── CHECKLIST_EDITAL_SENIORIDADE.md # Auditoria 1:1 contra o Edital, análise de senioridade e entregáveis
+│   ├── DATA_SYSTEM_DESIGN.md           # Requisitos, volumetria, contratos, cadência/CDC e runbook
+│   ├── DECISIONS.md                    # 18 ADRs + Guia de Arguição Técnica (16 perguntas)
 │   ├── LESSONS_LEARNED.md              # Descobertas reais de APIs, Serverless e Databricks CLI
-│   ├── PLANO_EXECUCAO_EPICOS_TASKS.md  # Backlog incremental (E01–E08)
+│   ├── PLANO_EXECUCAO_EPICOS_TASKS.md  # Backlog incremental (E01–E11)
 │   └── PLANO_IMPLEMENTACAO.md          # Arquitetura detalhada e modelagem
 ├── notebooks/                          # Notebooks finos Serverless (00..07, 99_gate_validator, _common)
 ├── sql/
@@ -144,9 +145,10 @@ data-engineering-databricks/
 │   ├── observability/                  # Telemetry, VolumeAnomalyDetector e OpsDeltaWriter
 │   ├── quality/                        # DataQualityEngine (WAP), regras e GateRunner (Gates 1–5)
 │   └── transformers/                   # SQLRunner parametrizado e SilverUpserter
-├── tests/                              # 71 testes unitários (93%+ cobertura em src/)
+├── tests/                              # 75 testes unitários (93,69% cobertura em src/)
 ├── workflows/
-│   └── gov_br_lakehouse_job.json       # Definição do Workflow Serverless (11 tarefas, 06h00 BRT)
+│   ├── gov_br_lakehouse_job.json       # Workflow diário Serverless (11 tarefas, 06h00 BRT)
+│   └── gov_br_lakehouse_backfill_job.json # Workflow dedicado de backfill histórico (2019–2025)
 ├── .env.example
 ├── .gitignore                          # Bloqueia .env, *.key, input/, data/, output/
 ├── .gitleaks.toml
@@ -182,7 +184,7 @@ pytest -q
 2. **Catálogo Unity Catalog:** o notebook `00_preflight_ops.py` cria automaticamente `gov_br_lakehouse` (ou usa o catálogo informado via widget `catalog`) e os schemas `landing`, `bronze`, `silver`, `gold_staging`, `gold` e `ops`.
 3. **Workflow DAG (11 Tarefas):** importar/atualizar `workflows/gov_br_lakehouse_job.json` apontando para o Databricks Git Folder na branch `main`. Parâmetros padrão:
    - `catalog`: `gov_br_lakehouse`
-   - `start_date` / `end_date`: `AUTO` (janela móvel `D-30..D-1`) ou `DD/MM/YYYY` para backfill
+   - `start_date` / `end_date`: `AUTO` (janela móvel `D-7..D-1` com *Cadence Guard* TTL de 30d/90d para IBGE) ou `DD/MM/YYYY` para backfill
    - `load_mode`: `incremental` (ou `full`)
    - `entities`: `all` (ou lista separada por vírgula, ex.: `bcb_ptax,ibge_ipca`)
 4. **AI/BI Dashboard & SQL Alerts v2:** dashboard publicado sobre `gov_br_lakehouse.gold.*` e `gov_br_lakehouse.ops.*` (6 páginas: *Visão Executiva*, *Equidade Regional Per Capita*, *Gargalos de Execução*, *Convênios vs. Emendas*, *Contexto Macroeconômico* e *Painel de DataOps & Observabilidade*), monitorado por 2 alertas SQL agendados às `06:30 BRT`.
@@ -191,9 +193,10 @@ pytest -q
 
 ## 8. Documentação Técnica & Evidências
 
+- [Checklist do Edital & Análise de Senioridade](docs/CHECKLIST_EDITAL_SENIORIDADE.md) — conformidade 1:1 com o edital, análise Júnior→Pleno→Sênior e auditoria de entregáveis.
 - [Plano de Implementação](docs/PLANO_IMPLEMENTACAO.md) — arquitetura detalhada, matriz HTTP e modelagem.
-- [Data System Design](docs/DATA_SYSTEM_DESIGN.md) — requisitos, volumetria, contratos e runbook operacional.
-- [Decisões de Arquitetura (ADRs 001–015) & Guia de Arguição](docs/DECISIONS.md) — trade-offs técnicos e 12 perguntas de banca.
-- [Plano de Execução (Épicos & Tasks)](docs/PLANO_EXECUCAO_EPICOS_TASKS.md) — backlog incremental (E01–E08).
+- [Data System Design](docs/DATA_SYSTEM_DESIGN.md) — requisitos, volumetria, contratos, cadência/CDC e runbook operacional.
+- [Decisões de Arquitetura (ADRs 001–018) & Guia de Arguição](docs/DECISIONS.md) — trade-offs técnicos e 16 perguntas de banca.
+- [Plano de Execução (Épicos & Tasks)](docs/PLANO_EXECUCAO_EPICOS_TASKS.md) — backlog incremental (E01–E11).
 - [Lições Aprendidas](docs/LESSONS_LEARNED.md) — descobertas reais de APIs, Serverless e Databricks CLI.
 - [Índice de Evidências Auditadas](docs/evidencias/README.md) — DAG de 11 tarefas, histórico de runs, Query Profile (`945 ms`, `0 bytes` spill, Photon), Delta History, AI/BI Dashboard (6 páginas) e SQL Alerts v2.
