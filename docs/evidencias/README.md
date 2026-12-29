@@ -6,7 +6,7 @@ Este diretório reúne as provas técnicas de execução, governança, tuning e 
 
 - **Catálogo Unity Catalog isolado:** `gov_br_lakehouse` (schemas: `landing`, `bronze`, `silver`, `gold`, `gold_staging`, `ops`; Volume: `/Volumes/gov_br_lakehouse/landing/raw_apis`)
 - **Workflow Job (11 tasks):** `job_id = 734755487599845` (`gov-br-lakehouse-daily-pipeline`, agendamento `0 0 6 * * ?` `America/Sao_Paulo` `UNPAUSED`)
-- **Último run validado (`29/12/2026`):** `run_id = 1113933740727459` (`11/11` tasks concluídas com sucesso, `duration_seconds = 351.3`, `sla_compliant = true`, somando-se às 6 execuções agendadas consecutivas `14/12` → `19/12` 100% `Succeeded`)
+- **Último run validado (`29/12/2026`):** `run_id = 461110378248821` (`11/11` tasks concluídas com sucesso, `duration_seconds = 355.45`, `sla_compliant = true`, `13/13` regras `schema_contract` aprovadas e `22` checagens `volume_anomaly` registradas, somando-se às 6 execuções agendadas consecutivas `14/12` → `19/12` e à rodada anterior `1113933740727459` 100% `Succeeded`)
 - **Delta Time Travel & Liquid Clustering (`gov_br_lakehouse.gold.fct_convenios`):**
   - Versões `132–142` (`13/12` → `29/12/2026`) visíveis no `Catalog Explorer → History` (`CREATE OR REPLACE TABLE`, `SET TBLPROPERTIES`, `CHANGE COLUMN`, `OPTIMIZE` com `clusterBy = ["sigla_uf", "ano_mes"]`, `LIQUID TAGGING`, `VACUUM`)
 - **Query Profile (Serverless Photon):**

@@ -39,12 +39,12 @@ A camada **Gold** responde diretamente a **5 perguntas táticas de negócio**:
 O projeto adota **governança em 3 níveis** (`gov_br_lakehouse.<schema>.<table>`). Em vez de misturar tabelas no catálogo compartilhado `workspace`, foi criado o catálogo dedicado **`gov_br_lakehouse`** com *Default Storage* gerenciado no Databricks Free Edition, mantendo suporte opcional ao widget `schema_prefix` para portabilidade em contas que exijam prefixação dentro de `workspace`.
 
 Os objetos são organizados em **6 schemas dedicados**:
-- `landing` — Unity Catalog Volume `/Volumes/gov_br_lakehouse/landing/raw_apis/<entidade>/ano=YYYY/mes=MM/dia=DD/` com JSONs brutos e `_manifest.json` atômico.
-- `bronze` — Tabelas Delta fiéis à origem com linhagem via `_metadata.file_path`, gravação idempotente (`replaceWhere`) e isolamento de falhas em `bronze._quarantine_corrupt_records`.
-- `silver` — Tabelas Delta normalizadas via `MERGE INTO` incremental + `_record_hash` determinístico (`SHA2(TO_JSON(NAMED_STRUCT(...)), 256)`), Delta Change Data Feed (CDF), deduplicação `QUALIFY`, `CLUSTER BY` (Liquid Clustering), mascaramento de CPF (LGPD) e tratamento de inversões/formatos mistos da origem.
+- `landing` — Unity Catalog Volume `/Volumes/gov_br_lakehouse/landing/raw_apis/<entidade>/ano=YYYY/mes=MM/dia=DD/` com JSONs brutos, `_manifest.json` atômico e expurgo TTL de `90` dias (preservando sempre o último snapshot válido).
+- `bronze` — Tabelas Delta fiéis à origem com linhagem via `_metadata.file_path`, gravação idempotente (`replaceWhere`), validação de contrato (`SchemaRule`) e isolamento de JSONs corrompidos em `bronze._quarantine_corrupt_records`.
+- `silver` — Tabelas Delta normalizadas via `MERGE INTO` incremental + `_record_hash` determinístico (`SHA2(TO_JSON(NAMED_STRUCT(...)), 256)`), quarentena semântica em `silver._quarantine_invalid_records` (com *circuit breaker* de `10%`), Delta Change Data Feed (CDF), deduplicação `QUALIFY`, `CLUSTER BY` (Liquid Clustering), mascaramento de CPF (LGPD) e tratamento de inversões/formatos mistos da origem.
 - `gold_staging` — Área transitória de auditoria do padrão **Write-Audit-Publish (WAP)**.
-- `gold` — **Star Schema** governado + **3 Data Marts**, com `COMMENT ON TABLE`/`COLUMN`, `OPTIMIZE` e `VACUUM RETAIN 720 HOURS`.
-- `ops` — **4 tabelas Delta** de observabilidade e auditoria operacional.
+- `gold` — **Star Schema** governado + **3 Data Marts**, com `COMMENT ON TABLE`/`COLUMN`, `OPTIMIZE` e `VACUUM RETAIN 720 HOURS` executados de forma multi-camada (Bronze, Silver, Gold e Ops).
+- `ops` — **4 tabelas Delta** de observabilidade e auditoria operacional, incluindo `VolumeAnomalyDetector` (média móvel de 7 execuções).
 
 ### 3.2 Fluxo Medalhão & Orquestração
 
@@ -128,7 +128,7 @@ data-engineering-databricks/
 ├── docs/
 │   ├── evidencias/                     # 13 prints auditados (DAG, Query Profile, Time Travel, AI/BI, Alerts)
 │   ├── DATA_SYSTEM_DESIGN.md           # Requisitos, volumetria, contratos, cadência/CDC e runbook
-│   └── DECISIONS.md                    # Registro de Decisões de Arquitetura (ADRs 001–018) e Roadmap
+│   └── DECISIONS.md                    # Registro de Decisões de Arquitetura (ADRs 001–019) e Roadmap
 ├── notebooks/                          # Notebooks finos Serverless (00..07, 99_gate_validator, _common)
 ├── sql/
 │   ├── silver/                         # 6 scripts SQL parametrizados (MERGE INTO + LGPD)
@@ -142,7 +142,7 @@ data-engineering-databricks/
 │   ├── observability/                  # Telemetry, VolumeAnomalyDetector e OpsDeltaWriter
 │   ├── quality/                        # DataQualityEngine (WAP), regras e GateRunner (Gates 1–5)
 │   └── transformers/                   # SQLRunner parametrizado e SilverUpserter
-├── tests/                              # 75 testes unitários (93,69% cobertura em src/)
+├── tests/                              # 78 testes unitários (93,54% cobertura em src/)
 ├── workflows/
 │   ├── gov_br_lakehouse_job.json       # Workflow diário Serverless (11 tarefas, 06h00 BRT)
 │   └── gov_br_lakehouse_backfill_job.json # Workflow dedicado de backfill histórico (2019–2025)
@@ -159,7 +159,7 @@ data-engineering-databricks/
 
 ## 7. Guia Rápido de Execução (100% Databricks Free Edition)
 
-Todo o pipeline é executado **100% de forma nativa no Databricks Free Edition Serverless** (sem dependência de execução ou persistência local; lint, segurança e os 75 testes unitários rodam automaticamente no GitHub Actions a cada PR).
+Todo o pipeline é executado **100% de forma nativa no Databricks Free Edition Serverless** (sem dependência de execução ou persistência local; lint, segurança e os 78 testes unitários rodam automaticamente no GitHub Actions a cada PR).
 
 1. **Conectar o Databricks Git Folder:** apontar o Git Folder do workspace para `https://github.com/manueas/data-engineering-databricks` na branch `main` (sincronizado automaticamente via `.github/workflows/cd-databricks.yml`).
 2. **Databricks Secrets (via Databricks CLI, nunca em texto-plano):**
@@ -181,5 +181,5 @@ Todo o pipeline é executado **100% de forma nativa no Databricks Free Edition S
 
 - [Repositório Completo no GitHub](https://github.com/manueas/data-engineering-databricks) — código-fonte, notebooks, SQL, workflows, testes e evidências.
 - [Data System Design](https://github.com/manueas/data-engineering-databricks/blob/main/docs/DATA_SYSTEM_DESIGN.md) — requisitos, volumetria, contratos, cadência/CDC e runbook operacional.
-- [Decisões de Arquitetura (ADRs 001–018)](https://github.com/manueas/data-engineering-databricks/blob/main/docs/DECISIONS.md) — trade-offs técnicos, governança e roadmap evolutivo.
+- [Decisões de Arquitetura (ADRs 001–019)](https://github.com/manueas/data-engineering-databricks/blob/main/docs/DECISIONS.md) — trade-offs técnicos, governança e roadmap evolutivo.
 - [Índice de Evidências Auditadas](https://github.com/manueas/data-engineering-databricks/blob/main/docs/evidencias/README.md) — DAG de 11 tarefas, histórico de runs (`14/12` → `29/12`), Query Profile (`945 ms`, `0 bytes` spill, Photon), Delta History (`v132–v142`), AI/BI Dashboard (6 páginas) e SQL Alerts v2.
