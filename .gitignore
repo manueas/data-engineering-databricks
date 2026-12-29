@@ -48,12 +48,3 @@ coverage.xml
 *.swo
 .DS_Store
 Thumbs.db
-
-# Agents & local-only planning/study docs
-.agents/
-knowledge-base/
-docs/CHECKLIST_EDITAL_SENIORIDADE.md
-docs/PLANO_IMPLEMENTACAO.md
-docs/PLANO_EXECUCAO_EPICOS_TASKS.md
-docs/LESSONS_LEARNED.md
-docs/GUIA_ARGUICAO_LOCAL.md
