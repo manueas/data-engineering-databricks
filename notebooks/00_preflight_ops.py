@@ -19,6 +19,7 @@ from notebooks._common import (  # noqa: E402
 )
 from src.core.http_client import ResilientHTTPClient  # noqa: E402
 from src.core.logger import get_logger  # noqa: E402
+from src.extractors.base import find_latest_valid_snapshot  # noqa: E402
 
 spark = get_spark()
 dbutils = globals().get("dbutils") or get_dbutils(spark)
@@ -58,12 +59,20 @@ if missing_secrets:
     raise RuntimeError(f"Missing required API secrets for entities: {missing_secrets}")
 
 http_client = ResilientHTTPClient()
+landing_root = Path(settings.landing_base_path())
 for entity in settings.entities:
     cfg = settings.api_configs[entity]
     with obs.track_step("preflight", entity):
         ok = http_client.preflight_check(cfg.base_url, timeout=min(cfg.timeout_seconds[0], 10.0))
         if not ok:
-            raise RuntimeError(f"HTTPS preflight failed for {entity} ({cfg.base_url})")
+            has_snapshot = find_latest_valid_snapshot(landing_root / entity) is not None
+            if cfg.allow_stale_fallback and has_snapshot:
+                logger.warning(
+                    f"HTTPS preflight failed for {entity}; stale fallback enabled",
+                    extra={"entity": entity, "base_url": cfg.base_url},
+                )
+            else:
+                raise RuntimeError(f"HTTPS preflight failed for {entity} ({cfg.base_url})")
 
 ops_writer.write_layer_step_metrics([m.to_dict() for m in obs.steps])
 set_task_value(dbutils, "run_id", settings.run_id)

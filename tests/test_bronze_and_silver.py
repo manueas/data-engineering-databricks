@@ -10,9 +10,15 @@ from unittest.mock import MagicMock
 import pytest
 from src.bronze.ingestor import QUARANTINE_TABLE, BronzeIngestor
 from src.config.settings import PipelineSettings
-from src.core.exceptions import ConfigValidationError, SQLIdentifierError, StorageError
+from src.core.exceptions import (
+    ConfigValidationError,
+    DataQualityError,
+    SQLIdentifierError,
+    StorageError,
+)
 from src.observability.telemetry import ObservabilityContext
 from src.transformers.silver_upserter import (
+    SILVER_QUARANTINE_TABLE,
     SILVER_TABLE_SPECS,
     SilverUpserter,
     build_merge_sql,
@@ -323,3 +329,65 @@ def test_silver_upserter_create_and_merge_with_cdf_and_metrics() -> None:
 
     merge_sql = build_merge_sql("workspace.silver.t", "tmp_t", ("id",))
     assert "target._record_hash <> source._record_hash" in merge_sql
+
+
+def test_silver_upserter_semantic_quarantine_and_circuit_breaker() -> None:
+    settings = _make_settings()
+    obs = ObservabilityContext(run_id=settings.run_id)
+    runner = SQLRunner(MagicMock(), settings, sql_root="sql")
+    spark = MagicMock()
+    runner._spark = spark
+    upserter = SilverUpserter(spark, settings, sql_runner=runner, observability=obs)
+    spec = SILVER_TABLE_SPECS["convenios"]
+
+    # Case 1: 1 invalid row out of 20 (5% <= 10% limit) -> quarantine & proceed
+    quarantine_df = _make_fake_df(1, ["_run_id", "raw_record_json"])
+
+    def _sql_ok(query: str) -> MagicMock:
+        if "SELECT COUNT(*) AS cnt FROM" in query:
+            return MagicMock(first=MagicMock(return_value={"cnt": 1}))
+        if "TO_JSON(STRUCT(*))" in query:
+            return quarantine_df
+        if query.startswith("DESCRIBE HISTORY"):
+            return MagicMock(
+                collect=MagicMock(
+                    return_value=[
+                        {
+                            "version": 3,
+                            "operationMetrics": {
+                                "numTargetRowsInserted": "19",
+                                "numTargetRowsUpdated": "0",
+                            },
+                        }
+                    ]
+                )
+            )
+        return MagicMock()
+
+    spark.table.return_value.count.return_value = 20
+    spark.catalog.tableExists.return_value = True
+    spark.sql.side_effect = _sql_ok
+
+    res = upserter.upsert(spec)
+    assert res.rows_staged == 20
+    assert res.rows_quarantined == 1
+    assert obs.steps[0].rows_quarantined == 1
+    quarantine_df.write.saveAsTable.assert_called_once_with(
+        f"workspace.silver.{SILVER_QUARANTINE_TABLE}"
+    )
+
+    # Case 2: 5 invalid rows out of 20 (25% > 10% limit) -> circuit breaker trips
+    spark.reset_mock()
+    quarantine_df_high = _make_fake_df(5, ["_run_id", "raw_record_json"])
+
+    def _sql_trip(query: str) -> MagicMock:
+        if "SELECT COUNT(*) AS cnt FROM" in query:
+            return MagicMock(first=MagicMock(return_value={"cnt": 5}))
+        if "TO_JSON(STRUCT(*))" in query:
+            return quarantine_df_high
+        return MagicMock()
+
+    spark.table.return_value.count.return_value = 20
+    spark.sql.side_effect = _sql_trip
+    with pytest.raises(DataQualityError, match="circuit breaker"):
+        upserter.upsert(spec)

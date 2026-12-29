@@ -230,6 +230,18 @@ $$\text{Janela de Lookback} \ge \text{Cadência de Publicação da Fonte} + \tex
 - **Consequências:** Hash CDC mais robusto e sem colisões, SQLs mais concisos e idiomáticos para Databricks Photon, com zero impacto no schema publicado para o BI.
 
 ---
+
+### ADR-019: Hardening de Quarentena Semântica, Schema Contract, Anomalia de Volume e Ciclo de Vida Multi-Camada
+- **Status:** Aceito (`2026-12-29`)
+- **Contexto:** Em produção real, falhas parciais e *schema drift* acontecem antes da camada Gold: (1) o preflight não deve abortar uma API de referência se `allow_stale_fallback=true` e houver snapshot válido; (2) registros com PK nula ou valores financeiros negativos precisam de quarentena semântica antes do `MERGE INTO` na Silver, com limite de segurança (*circuit breaker*); (3) desvios bruscos de volume precisam ser auditados automaticamente; e (4) o armazenamento na Landing e tabelas Bronze/Silver/Ops precisa de manutenção periódica (*TTL* e `OPTIMIZE`/`VACUUM`).
+- **Decisão:**
+  1. **Preflight Resiliente:** `00_preflight_ops.py` permite prosseguir com `WARNING` quando uma API com `allow_stale_fallback=true` falha no *ping* HTTPS, desde que exista snapshot íntegro na Landing.
+  2. **Schema Contract & Anomalia nos Gates:** `GateRunner` aplica `SchemaRule` em `post_bronze` e `post_silver`, e executa `VolumeAnomalyDetector` (média móvel de 7 execuções em `ops.layer_step_metrics`), gravando `volume_anomaly` em `ops.data_quality_history` (`WARNING` em desvios, `ERROR` apenas em 0 linhas).
+  3. **Quarentena Semântica na Silver (`_quarantine_invalid_records`):** Antes do `MERGE INTO`, `SilverUpserter` isola linhas com PK nula ou valores monetários negativos em `silver._quarantine_invalid_records` e dispara `DataQualityError` (*circuit breaker*) se a taxa exceder `max_quarantine_ratio = 0.10` (10%).
+  4. **Ciclo de Vida Completo (Landing TTL + Multi-Layer Maintenance):** `DeltaManager.prune_landing_partitions(retention_days=90)` remove partições antigas preservando sempre o snapshot válido mais recente de cada entidade, e `optimize_and_vacuum` passa a cobrir **Bronze, Silver, Gold e Ops** com retenção mínima de 30 dias (`720h`).
+- **Consequências:** Proteção ponta-a-ponta contra *schema drift*, falhas parciais de dados e acúmulo de *small files*/arquivos brutos, mantendo o pipeline operacional sob indisponibilidade transitória de APIs de referência.
+
+---
 ---
 
 

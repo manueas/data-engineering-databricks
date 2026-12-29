@@ -45,6 +45,31 @@ class ExtractionResult:
     skipped_by_cadence: bool = False
 
 
+def find_latest_valid_snapshot(
+    entity_root: Path,
+    *,
+    exclude_dir: Path | None = None,
+) -> Path | None:
+    """Locate the most recent valid _manifest.json + data.json partition."""
+    if not entity_root.is_dir():
+        return None
+    candidates = sorted(entity_root.glob("ano=*/mes=*/dia=*/_manifest.json"), reverse=True)
+    for manifest_file in candidates:
+        part_dir = manifest_file.parent
+        if exclude_dir is not None and part_dir.resolve() == exclude_dir.resolve():
+            continue
+        data_file = part_dir / "data.json"
+        if not data_file.is_file():
+            continue
+        try:
+            manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if int(manifest.get("record_count", 0)) > 0:
+            return part_dir
+    return None
+
+
 def find_fresh_manifest(
     entity_root: Path,
     reference_date: date,
@@ -166,23 +191,7 @@ class BaseExtractor(ABC):
 
     def _find_latest_stale_snapshot(self, entity_root: Path, current_dir: Path) -> Path | None:
         """Locate the most recent valid _manifest.json + data.json partition for fallback."""
-        if not entity_root.is_dir():
-            return None
-        candidates = sorted(entity_root.glob("ano=*/mes=*/dia=*/_manifest.json"), reverse=True)
-        for manifest_file in candidates:
-            part_dir = manifest_file.parent
-            if part_dir.resolve() == current_dir.resolve():
-                continue
-            data_file = part_dir / "data.json"
-            if not data_file.is_file():
-                continue
-            try:
-                manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                continue
-            if int(manifest.get("record_count", 0)) > 0:
-                return part_dir
-        return None
+        return find_latest_valid_snapshot(entity_root, exclude_dir=current_dir)
 
     def _write_atomic_landing(
         self,
