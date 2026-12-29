@@ -137,7 +137,7 @@ flowchart LR
 - **Objetivo:** Fechar a apresentação, revisar o repositório público contra todos os critérios da Seção 05 do edital e entregar com folga antes de `30/12/2026 - 12h`.
 - **Tasks:**
   - [x] **T8.1** Escrever `README.md` técnico completo em linguagem natural e objetiva (problema de negócio, 6 APIs, diagrama Medalhão + Star Schema, explicitação dos **5 pilares conceituais consolidados em 4 tabelas `ops.*`**, justificativa do catálogo padrão **`workspace`** no Free Edition, **tabela Nativo Databricks vs. Customizado**, guia de Secrets/Workflow/AI-BI e links para `docs/`).
-  - [ ] **T8.2** Atualizar `docs/evidencias/` com o print final do histórico contínuo de execuções diárias (`21/12` → `29/12`) em `ops.pipeline_run_audit` e `DESCRIBE HISTORY`.
+  - [x] **T8.2** Atualizar `docs/evidencias/` com o print final do histórico contínuo de execuções diárias (`14/12` → `29/12`, `run_id = 1113933740727459`) e `DESCRIBE HISTORY` (`v132–v142` em `fct_convenios`).
   - [x] **T8.3** Auditar o repositório público no GitHub (zero segredos, `input/` ausente, CI 100% verde, links funcionando) e fazer ensaio de arguição usando `docs/DECISIONS.md`.
   - [ ] **T8.4** Realizar a entrega oficial antes de **30/12/2026 - 12h**.
 - **Critério de Aceite (DoD):** 100% dos entregáveis da Seção 05 verificados e entregues com margem de segurança.

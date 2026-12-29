@@ -6,9 +6,9 @@ Este diretório reúne as provas técnicas de execução, governança, tuning e 
 
 - **Catálogo Unity Catalog isolado:** `gov_br_lakehouse` (schemas: `landing`, `bronze`, `silver`, `gold`, `gold_staging`, `ops`; Volume: `/Volumes/gov_br_lakehouse/landing/raw_apis`)
 - **Workflow Job (11 tasks):** `job_id = 734755487599845` (`gov-br-lakehouse-daily-pipeline`, agendamento `0 0 6 * * ?` `America/Sao_Paulo` `UNPAUSED`)
-- **Último run validado após correções E07:** `run_id = 513585999739570` (`11/11` tasks concluídas com sucesso, `duration_seconds = 255.09`, `sla_compliant = true`)
+- **Último run validado (`29/12/2026`):** `run_id = 1113933740727459` (`11/11` tasks concluídas com sucesso, `duration_seconds = 351.3`, `sla_compliant = true`, somando-se às 6 execuções agendadas consecutivas `14/12` → `19/12` 100% `Succeeded`)
 - **Delta Time Travel & Liquid Clustering (`gov_br_lakehouse.gold.fct_convenios`):**
-  - Versões `22–43` visíveis no `Catalog Explorer → History` (`CREATE OR REPLACE TABLE`, `CHANGE COLUMN`, `OPTIMIZE` com `clusterBy = ["sigla_uf", "ano_mes"]`, `LIQUID TAGGING`, `VACUUM`)
+  - Versões `132–142` (`13/12` → `29/12/2026`) visíveis no `Catalog Explorer → History` (`CREATE OR REPLACE TABLE`, `SET TBLPROPERTIES`, `CHANGE COLUMN`, `OPTIMIZE` com `clusterBy = ["sigla_uf", "ano_mes"]`, `LIQUID TAGGING`, `VACUUM`)
 - **Query Profile (Serverless Photon):**
   - `statement_id = 01f1f728-5453-11e2-bc87-f0c04ceb9c10`: `945 ms` wall-clock, `18 ms` task time, `39%` em Photon, `100%` cache hit, `0 bytes` spill to disk.
 - **Databricks AI/BI Dashboard (`T7.1`):**
@@ -21,9 +21,9 @@ Este diretório reúne as provas técnicas de execução, governança, tuning e 
 
 - [x] `01_workflow_dag_11_tasks.jpg` — DAG visual de 11 tarefas
 - [x] `01_workflow_run_timeline.png` — *Job Run Timeline* das 11 tarefas
-- [x] `01_workflow_runs_history.jpg` — Histórico contínuo de execuções do Job
+- [x] `01_workflow_runs_history.jpg` — Histórico contínuo de execuções do Job (`14/12` → `29/12/2026`, `100% Succeeded`)
 - [x] `02_unity_catalog_gov_br_lakehouse.jpg` — Catálogo `gov_br_lakehouse` isolado com 8 schemas
-- [x] `02_delta_history_time_travel.jpg` — `Catalog Explorer → gov_br_lakehouse.gold.fct_convenios → History` (versões `22–43`)
+- [x] `02_delta_history_time_travel.jpg` — `Catalog Explorer → gov_br_lakehouse.gold.fct_convenios → History` (versões `132–142`, até `29/12/2026`)
 - [x] `03_query_profile_photon_tuning.jpg` — `Query History → Query Profile` (Photon, `0 bytes` spill to disk)
 - [x] `04_aibi_p1_visao_executiva.jpg` — AI/BI Dashboard Página 1 (Visão Executiva)
 - [x] `04_aibi_p2_equidade_per_capita.jpg` — AI/BI Dashboard Página 2 (Equidade Regional Per Capita)
