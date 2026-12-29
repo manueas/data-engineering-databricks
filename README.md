@@ -2,6 +2,7 @@
 
 Pipeline de Engenharia de Dados *end-to-end*, resiliente, idempotente e governado no **Databricks Free Edition** (Serverless, Unity Catalog, Delta Lake e Workflows), integrando transferências fiscais federais com indicadores geodemográficos e macroeconômicos do Brasil.
 
+> **Repositório GitHub (Público):** https://github.com/manueas/data-engineering-databricks
 > **Status do Projeto:** Pipeline completo em produção no Databricks Free Edition (Épicos **E01–E07 e E09–E11 concluídos**; workflow diário `gov-br-lakehouse-daily-pipeline` ativo e `UNPAUSED` às `06h00 BRT`; última execução validada em `29/12/2026` com `11/11` tasks verdes; entrega oficial prevista para `30/12/2026 - 12h`).
 
 ---
@@ -193,10 +194,11 @@ pytest -q
 
 ## 8. Documentação Técnica & Evidências
 
-- [Checklist do Edital & Análise de Senioridade](docs/CHECKLIST_EDITAL_SENIORIDADE.md) — conformidade 1:1 com o edital, análise Júnior→Pleno→Sênior e auditoria de entregáveis.
-- [Plano de Implementação](docs/PLANO_IMPLEMENTACAO.md) — arquitetura detalhada, matriz HTTP e modelagem.
-- [Data System Design](docs/DATA_SYSTEM_DESIGN.md) — requisitos, volumetria, contratos, cadência/CDC e runbook operacional.
-- [Decisões de Arquitetura (ADRs 001–018) & Guia de Arguição](docs/DECISIONS.md) — trade-offs técnicos e 16 perguntas de banca.
-- [Plano de Execução (Épicos & Tasks)](docs/PLANO_EXECUCAO_EPICOS_TASKS.md) — backlog incremental (E01–E11).
-- [Lições Aprendidas](docs/LESSONS_LEARNED.md) — descobertas reais de APIs, Serverless e Databricks CLI.
-- [Índice de Evidências Auditadas](docs/evidencias/README.md) — DAG de 11 tarefas, histórico de runs, Query Profile (`945 ms`, `0 bytes` spill, Photon), Delta History, AI/BI Dashboard (6 páginas) e SQL Alerts v2.
+- [Repositório Completo no GitHub](https://github.com/manueas/data-engineering-databricks) — código-fonte, notebooks, SQL, workflows, testes e evidências.
+- [Checklist do Edital & Análise de Senioridade](https://github.com/manueas/data-engineering-databricks/blob/main/docs/CHECKLIST_EDITAL_SENIORIDADE.md) — conformidade 1:1 com o edital, análise Júnior→Pleno→Sênior e auditoria de entregáveis.
+- [Plano de Implementação](https://github.com/manueas/data-engineering-databricks/blob/main/docs/PLANO_IMPLEMENTACAO.md) — arquitetura detalhada, matriz HTTP e modelagem.
+- [Data System Design](https://github.com/manueas/data-engineering-databricks/blob/main/docs/DATA_SYSTEM_DESIGN.md) — requisitos, volumetria, contratos, cadência/CDC e runbook operacional.
+- [Decisões de Arquitetura (ADRs 001–018) & Guia de Arguição](https://github.com/manueas/data-engineering-databricks/blob/main/docs/DECISIONS.md) — trade-offs técnicos e 16 perguntas de banca.
+- [Plano de Execução (Épicos & Tasks)](https://github.com/manueas/data-engineering-databricks/blob/main/docs/PLANO_EXECUCAO_EPICOS_TASKS.md) — backlog incremental (E01–E11).
+- [Lições Aprendidas](https://github.com/manueas/data-engineering-databricks/blob/main/docs/LESSONS_LEARNED.md) — descobertas reais de APIs, Serverless e Databricks CLI.
+- [Índice de Evidências Auditadas](https://github.com/manueas/data-engineering-databricks/blob/main/docs/evidencias/README.md) — DAG de 11 tarefas, histórico de runs (`14/12` → `29/12`), Query Profile (`945 ms`, `0 bytes` spill, Photon), Delta History (`v132–v142`), AI/BI Dashboard (6 páginas) e SQL Alerts v2.

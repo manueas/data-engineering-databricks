@@ -11,7 +11,7 @@
 
 - **Conformidade com o Edital:** **100% dos requisitos técnicos obrigatórios e opcionais** (Seções 01 a 04) implementados, testados (`75` testes unitários, `93,69%` de cobertura em `src/`, CI 3/3 verde) e executando em produção no **Databricks Free Edition Serverless**.
 - **Nível de Maturidade Alcançado:** **Sênior** — cobre integralmente os níveis **Júnior** e **Pleno** descritos no edital e avança em padrões de produção (WAP, CDC em 2 níveis, *Cadence Guard* TTL, 5 pilares de Data Observability nativos, Shift-Left Security + CI/CD, paralelismo, LGPD e 18 ADRs).
-- **Pendências antes da Entrega (`30/12 - 12h`):** apenas o fechamento operacional de **E08** (`T8.2` — salvar em `docs/evidencias/` os prints finais do histórico contínuo até `29/12` com o run `1113933740727459` e `DESCRIBE HISTORY` em `v142` — e submissão final `T8.4`).
+- **Pendências antes da Entrega (`30/12 - 12h`):** **zero pendências técnicas** — `T8.2` concluída com os prints finais de `29/12/2026` (`run_id = 1113933740727459` e `fct_convenios v142`) salvos em `docs/evidencias/`; resta apenas o PR/merge dessas evidências e a submissão oficial do link (`T8.4`).
 
 ---
 
@@ -110,14 +110,14 @@ Prazo limite: **`30/12/2026 - 12h`**.
 | :---: | :--- | :--- | :---: | :--- |
 | **1** | **Repositório Git (GitHub)** | Notebooks exportados (Python/SQL) organizados por camada, código limpo, comentado e sem credenciais expostas. | ✅ **Pronto** | Repositório público na `main` (`4d2d32d`), CI 3/3 verde (`ruff`, `gitleaks`, `bandit`, `pip-audit`, `pytest` 75 passed / 93,69%), `input/` fora do Git, zero segredos. Apenas fazer o commit/PR final após concluir o item 3 abaixo. |
 | **2** | **README Técnico** | Problema de negócio, API escolhida, diagrama Medalhão, modelo de dados Gold e instruções de execução. | ✅ **Pronto** | `README.md` 100% sincronizado com o estado real (`E01–E11`, `75` testes, `18` ADRs, `D-7..D-1`, Cadence Guard, `NAMED_STRUCT`/`QUALIFY`, backfill job e link para este checklist). |
-| **3** | **Evidências do Workflow** | Prints ou exportação da configuração do Databricks Job mostrando o DAG de tarefas encadeadas e execução concluída com sucesso. | 🟡 **Quase pronto (`T8.2`)** | Já temos **13 evidências** em `docs/evidencias/` + `workflows/gov_br_lakehouse_job.json` exportado. Execução de hoje (`29/12`, `run_id = 1113933740727459`) concluída **11/11 `SUCCESS`** (`351,3s` audit, `sla_compliant = true`, `fct_convenios` em **`v142`**). **Para fechar `T8.2`:** atualizar o print de histórico de runs e `DESCRIBE HISTORY` em `docs/evidencias/`. |
+| **3** | **Evidências do Workflow** | Prints ou exportação da configuração do Databricks Job mostrando o DAG de tarefas encadeadas e execução concluída com sucesso. | ✅ **Pronto (`T8.2`)** | **13 evidências atualizadas** em `docs/evidencias/` + `workflows/gov_br_lakehouse_job.json` exportado, incluindo `01_workflow_runs_history.jpg` (runs contínuos `14/12` → `29/12`, `run_id = 1113933740727459` `Succeeded`) e `02_delta_history_time_travel.jpg` (`fct_convenios` `v132–v142` até `29/12/2026`). |
 | **4** | **Entrega Oficial até `30/12/2026 - 12h`** | Envio formal do link do repositório GitHub com todas as evidências e documentação sincronizada. | ⏳ **Pendente (`T8.4`)** | Executar checklist final abaixo, mergear último PR de docs/evidências na `main`, confirmar CI verde e submeter o link antes das `12h00` de `30/12/2026`. |
 
 ---
 
 ## 5. Checklist Relâmpago Pré-Submissão (`29/12` → `30/12 - 12h`)
 
-- [ ] **1. Capturar print final (`T8.2`):** histórico de runs verdes do Job `734755487599845` (incluindo `1113933740727459` de `29/12`) + `DESCRIBE HISTORY` (`v142`), salvando em `docs/evidencias/` e atualizando `docs/evidencias/README.md`.
+- [x] **1. Capturar print final (`T8.2`):** histórico de runs verdes do Job `734755487599845` (incluindo `1113933740727459` de `29/12`) + `DESCRIBE HISTORY` (`v142`) salvos em `docs/evidencias/` e `docs/evidencias/README.md` atualizado.
 - [x] **2. Sincronizar `README.md`:** contadores atualizados (`E01–E11`, `75` testes, `18` ADRs, lookback `D-7..D-1`) e link para `docs/CHECKLIST_EDITAL_SENIORIDADE.md` adicionado.
 - [ ] **3. Fechar backlog:** marcar `T8.2` e `T8.4` como `[x]` em `docs/PLANO_EXECUCAO_EPICOS_TASKS.md`.
 - [ ] **4. Validar CI local + remoto:** rodar `.venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/pytest --cov=src --cov-fail-under=80 -q`, abrir PR, confirmar 3/3 checks verdes no GitHub e fazer merge na `main`.
